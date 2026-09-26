@@ -5,11 +5,13 @@ import { importSurvey, looksLikePoll } from "@/lib/survey-import"
 import { importDataset, latest } from "@/lib/dataset-import"
 import { understand, pctOf, labelOf, yearOf } from "@/lib/dataset-schema"
 import type { Block } from "@/content/types"
+import { interpret, labelFromVerbatims, repairMojibake, fileNameHints } from "@/lib/survey-interpreter"
+import { buildCompletionBook } from "@/lib/codebook-template"
 
 let failed = 0
 const ok = (cond: unknown, msg: string) => { console.log(`${cond ? "  ✓" : "  ✗"} ${msg}`); if (!cond) failed++ }
 const read = (f: string) => { const b = readFileSync(`test/fixtures/${f}`); return readWorkbook(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, f) }
-const load = async (f: string, o: Record<string, string> = {}) => importSurvey(read(f), o)
+const load = async (f: string, o: Record<string, string> = {}, name = "") => importSurvey(read(f), o, name)
 const blocks = (r: Awaited<ReturnType<typeof load>>) => r.poll?.sections.flatMap(s => s.blocks) ?? []
 const byId = (r: Awaited<ReturnType<typeof load>>, id: string) => blocks(r).find(b => b.id === id) as Block | undefined
 
@@ -154,6 +156,99 @@ console.log("\n6) Datos generales · CSV UTF-8")
   const { dataset: d } = importDataset(sheets)
   ok(d?.rows.length === 6 && d.timeSeries, `6 countries, time series (got ${d?.rows.length})`)
   ok(d?.rows.find(r => r.label === "Mexico")?.code === "MEX", "code column detected")
+}
+
+console.log("\n11) Base cruda · una fila por entrevista, sin etiquetas ni Ficha (BASE_TEL_SLP_SEP2026)")
+{
+  const F = "prueba-BASE_TEL_SLP_SEP2026.xlsx"
+  const sheets = read(F)
+  ok(looksLikePoll(sheets), "raw base on «Sheet1» is recognised as a poll, not as a data table")
+  const r = await load(F, {}, F)
+  const rd = r.reading!
+  ok(r.poll && r.stats.format === "datos" && r.stats.respondents === 300, `imports 300 interviews without Ficha (got ${r.stats.respondents})`)
+  const role = (n: string) => rd.columns.find(c => c.name === n)?.role
+  ok(role("FOLIO") === "id" && role("POND") === "weight" && role("FECHA") === "date" && role("MUNICIPIO") === "geo", "folio, weight, date and municipality recognised")
+  ok(role("TELEFONO") === "pii", "phone numbers flagged as personal data")
+  ok(!JSON.stringify(r.poll).includes("444"), "no phone number reaches the poll JSON")
+  ok(role("TIPO") === "constant" && role("FILTRO") === "constant", "constant columns ignored")
+  ok(role("SEXO") === "demographic" && role("EDAD") === "age" && role("E") === "demographic" && role("F") === "demographic", "SEXO, EDAD and trailing E/F go to the sample profile")
+  ok(role("P1") === "open" && role("P1_COD") === "coded-open", "open answer P1 paired with P1_COD")
+  ok(rd.batteries.map(b => b.stem).join() === "P4,P6", `batteries P4 and P6 (got ${rd.batteries.map(b => b.stem).join()})`)
+  ok(r.poll?.state === "San Luis Potosí" && r.poll.published.startsWith("2026-09"), `state and month from the file name (got ${r.poll?.state}, ${r.poll?.published})`)
+  ok(r.poll?.ficha.find(f => f.label === "Método")?.value === "Telefónica", "method «TEL» → Telefónica")
+  ok(/de septiembre de 2026/.test(r.poll?.ficha.find(f => f.label === "Fecha de levantamiento")?.value ?? ""), "fieldwork period from the Excel serial dates")
+  ok(r.issues.some(i => i.where === "Ficha deducida") && r.issues.some(i => i.where === "Datos personales"), "deduced ficha and personal data are reported")
+  ok(r.issues.some(i => /acentos/.test(i.message)), "broken accents repaired and reported")
+
+  const all = blocks(r)
+  const p1 = byId(r, "p1-cod")
+  ok(p1?.kind === "dist" && p1.order === "value", "coded open answer → ranking by size")
+  ok(p1?.kind === "dist" && p1.rows[0].label === "Inseguridad", `category 1 named from the verbatims (got ${p1?.kind === "dist" ? p1.rows[0].label : ""})`)
+  ok(p1?.kind === "dist" && p1.rows[p1.rows.length - 1].missing && p1.rows[p1.rows.length - 1].label === "No sabe / No contesta", "99 → No sabe / No contesta, last")
+  ok(p1?.kind === "dist" && (p1.quotes?.length ?? 0) >= 2 && !p1.quotes!.some(q => q.includes("Ã")), "verbatim examples, with repaired accents")
+  const p2 = byId(r, "p2")
+  ok(p2?.kind === "split" && p2.rows.map(x => x.tone).join() === "a,b,c", "3 answers → split with three different colours (no gold twice)")
+  ok(p2?.kind === "split" && p2.rows.map(x => x.label).join() === "Opción 1,Opción 2,Opción 3" && p2.pending, "questionnaire order, marked «texto pendiente»")
+  const p5 = byId(r, "p5")
+  ok(p5?.kind === "dist" && p5.order === "code" && p5.rows.map(x => x.label).join().startsWith("Opción 1,Opción 2,Opción 3"), "unlabelled 5-code question keeps questionnaire order")
+  ok(p5?.kind === "dist" && p5.rows[p5.rows.length - 1].missing, "its 99 is grey and last")
+  const p4 = byId(r, "p4")
+  ok(p4?.kind === "stack" && p4.rows.length === 3 && p4.legend.length === 3, "battery P4A–C → one stacked chart, 3 rows")
+  ok(!all.some(b => ["sexo", "edad", "e", "f", "tipo", "filtro", "folio", "telefono"].includes(b.id)), "no profile or meta column charted as a result")
+  const prof = byId(r, "perfil")
+  ok(prof?.kind === "profile" && prof.panels.map(p => p.title).join() === "Municipio,Sexo,Edad,E,F", `profile panels (got ${prof?.kind === "profile" ? prof.panels.map(p => p.title).join() : ""})`)
+  ok(prof?.kind === "profile" && prof.panels[1].rows[0].label === "Hombre", "SEXO 1/2 → Hombre/Mujer (INEGI convention, listed as an assumption)")
+  ok(r.poll?.sections.map(s => s.title).join() === "Resultados,Perfil de la muestra", "results first, profile last")
+
+  // Weighted % recomputed by hand
+  const d = sheets[0].data, h = d[0].map(String), iP = h.indexOf("P2"), iW = h.indexOf("POND")
+  let w1 = 0, wt = 0; for (const row of d.slice(1)) { const w = Number(row[iW]); wt += w; if (row[iP] === 1) w1 += w }
+  ok(p2?.kind === "split" && Math.abs(p2.rows[0].value - Math.round((w1 / wt) * 1000) / 10) < 0.05, `weighted % matches a hand computation (${(w1 / wt * 100).toFixed(1)})`)
+}
+
+console.log("\n12) Libro para completar · ida y vuelta")
+{
+  const F = "prueba-BASE_TEL_SLP_SEP2026.xlsx"
+  const sheets = read(F)
+  const first = await load(F, {}, F)
+  const book = buildCompletionBook(first.reading!, sheets[0])
+  ok(book.map(s => s.sheet).join() === "Instrucciones,Ficha,Preguntas,Etiquetas,Datos", "sheets Instrucciones, Ficha, Preguntas, Etiquetas, Datos")
+  const datos = book.find(s => s.sheet === "Datos")!.rows
+  ok(!datos[0].includes("TELEFONO"), "personal data removed from the copy")
+  const etiq = book.find(s => s.sheet === "Etiquetas")!.rows
+  ok(etiq.some(r => r[2] === "Inseguridad") && etiq.some(r => r[2] === "Hombre"), "deduced labels are prefilled")
+  // Staff fill in P2 and the P4 battery, then upload again
+  const preg = book.find(s => s.sheet === "Preguntas")!.rows
+  const setQ = (col: string, q: string) => { const row = preg.find(r => r[0] === col)!; row[1] = q }
+  setQ("P2", "¿Usted aprueba o desaprueba la forma de gobernar del gobernador?"); setQ("P4", "¿Qué tanto confía en…?")
+  setQ("P4A", "El gobernador"); setQ("P4B", "Los diputados"); setQ("P4C", "La policía estatal")
+  const p2i = etiq.findIndex(r => r[0] === "P2")
+  etiq[p2i][2] = "Aprueba"; etiq[p2i + 1][2] = "Desaprueba"; etiq[p2i + 2][2] = "No sabe"
+  const ficha = book.find(s => s.sheet === "Ficha")!.rows
+  ficha.find(r => r[0] === "Titular")![1] = "La inseguridad es el principal problema para 1 de cada 2 potosinos."
+  const again = importSurvey(book.map(s => ({ sheet: s.sheet, data: s.rows })), {}, "completo.xlsx")
+  const p2 = again.poll?.sections.flatMap(s => s.blocks).find(b => b.id === "p2")
+  ok(p2?.kind === "split" && p2.question.startsWith("¿Usted aprueba") && !p2.pending, "question text used, «pendiente» gone")
+  ok(p2?.kind === "split" && p2.rows.map(x => `${x.label}:${x.tone}`).join() === "Aprueba:a,Desaprueba:b,No sabe:neutral", `labels used, No sabe grey (got ${p2?.kind === "split" ? p2.rows.map(x => `${x.label}:${x.tone}`).join() : ""})`)
+  const p4 = again.poll?.sections.flatMap(s => s.blocks).find(b => b.id === "p4")
+  ok(p4?.kind === "stack" && p4.question === "¿Qué tanto confía en…?" && p4.rows[0].label === "El gobernador", "battery takes its shared question and item texts")
+  ok(again.poll?.headline.startsWith("La inseguridad"), "headline from Ficha")
+  ok(again.poll?.state === "San Luis Potosí", "prefilled Estado survives the round trip")
+}
+
+console.log("\n13) Piezas del intérprete")
+{
+  ok(repairMojibake("Gente que no estÃ© peleando") === "Gente que no esté peleando", "«estÃ©» → «esté»")
+  ok(repairMojibake("Corrupción") === "Corrupción", "clean text untouched")
+  const h = fileNameHints("70893521-BASE_TEL_SLP_SEP2026.xlsx")
+  ok(h.find(x => x.field === "Estado")?.value === "San Luis Potosí" && h.find(x => x.field === "Mes")?.value === "2026-09" && h.find(x => x.field === "Método")?.value === "Telefónica", "upload prefix ignored; SLP, SEP2026, TEL read")
+  ok(fileNameHints("10eab410-BASE_TEL_SLP_SEP2026.xlsx").find(x => x.field === "Estado")?.value === "San Luis Potosí", "8-hex upload prefix ignored")
+  ok(fileNameHints("feb2026-SON.xlsx").find(x => x.field === "Mes")?.value === "2026-02", "«feb2026» is a month, not an upload prefix")
+  ok(fileNameHints("encuesta_final.xlsx").length === 0, "no hints from a plain name")
+  ok(labelFromVerbatims(["desempleo", "sueldos", "todo caro"]) === undefined, "no label when answers share no theme")
+  ok(labelFromVerbatims(["Basura en las calles", "recolección de basura", "basura", "luz"]) === "Basura", "shared word → label")
+  const small = interpret({ sheet: "x", data: [["id", "q1"], [1, 1], [2, 2]] })
+  ok(small.respondents === 2, "tiny sheets don't crash")
 }
 
 console.log(failed ? `\n${failed} FAILED\n` : "\nAll import tests passed.\n")

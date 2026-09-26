@@ -12,11 +12,12 @@
  */
 import type { Block, PartyKey, Poll, Row, Section, Topic } from "@/content/types"
 import { date } from "@/lib/format"
+import { findMicrodataSheet, interpret, readCodebook, readQuestionPlan, type Code, type ColumnReading, type Reading } from "@/lib/survey-interpreter"
 
 export type Cell = string | number | boolean | Date | null | undefined
 export type SheetIn = { sheet: string; data: Cell[][] }
 export type Issue = { level: "error" | "warning"; where: string; message: string }
-export type ImportResult = { poll: Poll | null; issues: Issue[]; stats: { questions: number; sections: number; format: "resultados" | "datos" | null; respondents?: number } }
+export type ImportResult = { poll: Poll | null; issues: Issue[]; stats: { questions: number; sections: number; format: "resultados" | "datos" | null; respondents?: number }; reading?: Reading }
 
 /* ---------------- helpers ---------------- */
 
@@ -80,11 +81,11 @@ const FICHA_FIELDS = [
   "Nivel de confianza", "Método", "Patrocinador", "Registro ante autoridad electoral",
 ] as const
 
-function readFicha(sheet: SheetIn | undefined, issues: Issue[], overrides: Record<string, string>) {
+function readFicha(sheet: SheetIn | undefined, issues: Issue[], overrides: Record<string, string>, quiet = false) {
   const map = new Map<string, Cell>()
   const applyOverrides = () => { for (const [k, v] of Object.entries(overrides)) if (v.trim()) map.set(norm(k), v.trim()) }
   if (!sheet) {
-    if (!Object.values(overrides).some(v => v.trim()))
+    if (!quiet && !Object.values(overrides).some(v => v.trim()))
       issues.push({ level: "error", where: "Ficha", message: "Falta la hoja «Ficha» (Campo | Valor). En un CSV no hay hojas: llene Estado y Fecha en el formulario de abajo." })
     applyOverrides(); return map
   }
@@ -150,53 +151,161 @@ function readResultados(sheet: SheetIn, issues: Issue[]): RawQ[] {
 }
 
 /* ---------------- Format B: Datos (microdata) ---------------- */
+/*
+ * The interpreter (survey-interpreter.ts) first says what every column is. Here each column
+ * becomes a chart that fits it:
+ *   battery (P5A–P5D)        → one stacked 100% row per item ("stack")
+ *   ≤ 3 answers              → 100% split bar, in questionnaire order
+ *   coded open answer        → bars by size, leader in gold, a few verbatim answers
+ *   parties (labelled)       → party bars in ballot order (the Resultados path)
+ *   other labelled answers   → bars by size, or in order when the labels form a scale
+ *   unlabelled codes         → bars in questionnaire order, no "winner" colour
+ *   SEXO, EDAD, E/F/G, MUN.  → «Perfil de la muestra», never mixed with the results
+ * 98/99-style codes are «No sabe / No contesta»: grey and last.
+ */
 
-const META_COLS = ["id", "folio", "ponderador", "peso", "factor", "factor de expansion", "fecha", "encuestador", "municipio", "seccion electoral", "latitud", "longitud"]
+type Tally = { key: string; label: string; value: number; missing?: boolean; party?: PartyKey }
+const SCALE_WORDS = /^(muy|algo|poco|nada|mucho|bastante|totalmente|de acuerdo|en desacuerdo|ni |mejor|peor|igual|bien|mal|buena|mala|regular|aprueba|desaprueba|siempre|casi|nunca|a veces|excelente|pesima)/
 
-function readDatos(sheet: SheetIn, preguntas: SheetIn | undefined, issues: Issue[]): { qs: RawQ[]; respondents: number } {
-  const head = (sheet.data[0] ?? []).map(text)
+function weighted(rows: Cell[][], col: number, wIdx: number, codes: Code[], labelOf: (c: Code) => string): Tally[] {
+  const acc = new Map<string, number>(); let total = 0
+  for (const r of rows) {
+    const k = typeof r[col] === "number" ? String(r[col]) : text(r[col]); if (!k) continue
+    const n = Number(k.replace(",", ".")); const key = k !== "" && isFinite(n) && /^-?[\d.,]+$/.test(k) ? String(n) : k
+    let w = wIdx >= 0 ? toNumber(r[wIdx]) : 1
+    if (w == null || Number.isNaN(w) || w < 0) w = 1
+    acc.set(key, (acc.get(key) ?? 0) + w); total += w
+  }
+  return codes.map(c => {
+    const label = labelOf(c)
+    return { key: c.code, label, value: total ? Math.round(((acc.get(c.code) ?? 0) / total) * 1000) / 10 : 0, missing: c.missing, party: partyOf(label) }
+  })
+}
+
+function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: Issue[]): { blocks: { section: string; block: Block }[]; respondents: number; reading: Reading } {
+  const codebook = readCodebook(findSheet(sheets, "Etiquetas", "Codebook", "Catálogo", "Catalogo", "Códigos", "Codigos", "Libro de códigos"))
+  const planSheet = findSheet(sheets, "Preguntas")
+  const plan = readQuestionPlan(planSheet)
+  const reading = interpret(sheet, { fileName, codebook, plan })
   const rows = sheet.data.slice(1).filter(r => !isBlankRow(r))
-  const wIdx = head.findIndex(h => ["ponderador", "peso", "factor", "factor de expansion"].includes(norm(h)))
-  if (wIdx < 0) issues.push({ level: "warning", where: "Datos", message: "Sin columna «Ponderador»: los porcentajes se calculan sin ponderar." })
+  const cols = reading.columns
+  const wIdx = cols.find(c => c.role === "weight")?.index ?? -1
+  if (wIdx < 0) issues.push({ level: "warning", where: "Datos", message: "Sin ponderador: los porcentajes se calculan sin ponderar." })
+  const pii = cols.filter(c => c.role === "pii")
+  if (pii.length) issues.push({ level: "warning", where: "Datos personales", message: `${pii.map(c => c.name).join(", ")} ${pii.length === 1 ? "contiene" : "contienen"} datos personales. No se usan ni se incluyen en el JSON; bórrelos del archivo antes de compartirlo (LFPDPPP).` })
+  if (reading.repairedText) issues.push({ level: "warning", where: "Datos", message: `Se corrigieron acentos en ${reading.repairedText} celdas («estÃ©» → «esté»): el archivo se guardó con otra codificación.` })
 
-  // Which columns become questions: the "Preguntas" sheet if present, else every non-meta column with ≤ 15 distinct answers.
-  let plan: { col: number; question: string; section: string; type: string; id: string }[] = []
-  if (preguntas) {
-    const ph = preguntas.data[0].map(norm)
-    const ci = (n: string[]) => ph.findIndex(h => n.includes(h))
-    const [cCol, cQ, cS, cT] = [ci(["columna", "variable", "id"]), ci(["pregunta"]), ci(["seccion"]), ci(["tipo"])]
-    for (const r of preguntas.data.slice(1)) {
-      if (isBlankRow(r)) continue
-      const name = text(r[cCol]); const col = head.findIndex(h => norm(h) === norm(name))
-      if (col < 0) { issues.push({ level: "error", where: "Preguntas", message: `La columna «${name}» no existe en la hoja Datos.` }); continue }
-      plan.push({ col, id: slugify(name) || `p${plan.length + 1}`, question: text(r[cQ]) || name, section: text(r[cS]) || "Resultados", type: norm(r[cT]) })
+  const planned = (c: ColumnReading) => plan.size === 0 || plan.has(norm(c.name))
+  const labelOf = (c: Code) => c.label ?? (c.missing ? "No sabe / No contesta" : /^-?\d+$/.test(c.code) ? `Opción ${c.code}` : c.code)
+  const titleOf = (c: ColumnReading) => c.question || `Pregunta ${c.name}`
+  const out: { section: string; block: Block }[] = []
+  const seen = new Set<string>()
+
+  for (const c of cols) {
+    if (!planned(c) || seen.has(c.name)) continue
+    const section = c.section || "Resultados"
+    const pending = !c.question
+    const id = slugify(c.name) || `p${c.index}`
+
+    if (c.role === "battery") {
+      const items = cols.filter(x => x.battery === c.battery && planned(x))
+      items.forEach(x => seen.add(x.name))
+      const codes = [...new Map(items.flatMap(x => x.codes!).map(k => [k.code, k])).values()]
+        .sort((a, b) => Number(!!a.missing) - Number(!!b.missing) || (+a.code - +b.code || a.code.localeCompare(b.code)))
+      const tallies = items.map(x => weighted(rows, x.index, wIdx, codes, labelOf))
+      const stem = plan.get(norm(c.battery!))?.question
+      out.push({ section, block: {
+        kind: "stack", id: slugify(c.battery!), question: stem || `Batería ${c.battery} · ${items.length} reactivos (${items[0].name}–${items[items.length - 1].name.slice(c.battery!.length)})`,
+        pending: !stem && items.every(x => !x.question),
+        legend: codes.map((k, i) => ({ label: tallies[0][i].label, missing: k.missing })),
+        rows: items.map((x, j) => ({ label: x.question || x.name, values: tallies[j].map(t => t.value) })),
+      } })
+      continue
     }
-  } else {
-    head.forEach((h, col) => {
-      if (col === wIdx || META_COLS.includes(norm(h))) return
-      const distinct = new Set(rows.map(r => text(r[col])).filter(Boolean))
-      if (distinct.size >= 2 && distinct.size <= 15) plan.push({ col, id: slugify(h) || `p${col}`, question: h, section: "Resultados", type: "" })
-    })
+    if (c.role !== "question" && c.role !== "coded-open") continue
+    seen.add(c.name)
+    const t = weighted(rows, c.index, wIdx, c.codes!, labelOf)
+    const regular = t.filter(x => !x.missing)
+    const labelled = c.codes!.some(k => k.label && !k.inferred) || c.codes!.some(k => !/^-?\d+$/.test(k.code))
+    const parties = regular.filter(x => x.party && REAL_PARTIES.includes(x.party)).length
+    const forced = c.type ? TYPE_ALIASES[c.type] : undefined
+    const tail = (a: Tally, b: Tally) => Number(!!a.missing) - Number(!!b.missing)
+
+    if (forced === "party-bars" || forced === "party-hbars" || forced === "careos" || forced === "balance" || (!forced && labelled && parties >= 2)) {
+      // Labelled party answers: reuse the aggregated-results path (ballot order, party colours).
+      const opts: RawOpt[] = t.map(x => ({ label: x.missing && !x.party ? "No sabe" : x.label, value: x.value, party: x.missing && !x.party ? "nosabe" : x.party, panel: "", line: 0 }))
+        .sort((a, b) => tailRank(a.label) - tailRank(b.label) || ballot(a.party) - ballot(b.party) || (b.value ?? 0) - (a.value ?? 0))
+      const b = buildBlock({ id, section, question: titleOf(c), type: c.type ?? "", opts, firstLine: 0 }, issues)
+      if (b) out.push({ section, block: b })
+      continue
+    }
+    if (forced === "split" || (!forced && regular.length <= 3 && c.role !== "coded-open")) {
+      let k = 0
+      const rowsOut = [...t].sort(tail).map(x => ({ label: x.label, value: x.value, party: x.party,
+        tone: (x.missing || isNeutralLabel(x.label) ? "neutral" : (["a", "b", "c"] as const)[Math.min(2, k++)]) as "a" | "b" | "c" | "neutral" }))
+      out.push({ section, block: { kind: "split", id, question: titleOf(c), rows: rowsOut, pending } })
+      continue
+    }
+    const scale = labelled && regular.filter(x => SCALE_WORDS.test(norm(x.label))).length >= Math.ceil(regular.length / 2)
+    const byValue = forced === "rank" || c.type === "abierta" || c.role === "coded-open" || (labelled && !scale && c.type !== "escala")
+    const ordered = byValue ? [...t].sort((a, b) => tail(a, b) || b.value - a.value) : [...t].sort(tail)
+    let quotes: string[] | undefined
+    if (c.role === "coded-open" && c.pairedWith) {
+      // One quote per leading category, so the examples show the range of answers, not four ways to say «inseguridad».
+      const oi = cols.find(x => x.name === c.pairedWith)!.index
+      const keyOf = (v: Cell) => (typeof v === "number" ? String(v) : text(v))
+      quotes = []
+      for (const cat of ordered.filter(x => !x.missing)) {
+        const code = t.find(x => x.label === cat.label)!.key
+        const freq = new Map<string, number>()
+        for (const r of rows) {
+          if (keyOf(r[c.index]) !== code) continue
+          const v = text(r[oi]); if (v.length >= 14 && v.length <= 110) freq.set(v, (freq.get(v) ?? 0) + 1)
+        }
+        const pick = [...freq.entries()].sort((a, b) => b[1] - a[1] || Math.abs(a[0].length - 45) - Math.abs(b[0].length - 45))[0]
+        if (pick) quotes.push(pick[0].charAt(0).toUpperCase() + pick[0].slice(1))
+        if (quotes.length === 4) break
+      }
+    }
+    out.push({ section, block: { kind: "dist", id, question: titleOf(c), order: byValue ? "value" : "code",
+      rows: ordered.map(x => ({ label: x.label, value: x.value, missing: x.missing })), quotes, pending } })
   }
 
-  let badWeights = 0
-  const qs: RawQ[] = plan.map(p => {
-    const tally = new Map<string, number>(); let total = 0
-    for (const r of rows) {
-      const ans = text(r[p.col]); if (!ans) continue
-      let w = wIdx >= 0 ? toNumber(r[wIdx]) : 1
-      if (w == null || Number.isNaN(w) || w < 0) { badWeights++; w = 1 }
-      tally.set(ans, (tally.get(ans) ?? 0) + w); total += w
+  // Sample profile: one block with small panels.
+  const panels: Extract<Block, { kind: "profile" }>["panels"] = []
+  for (const c of cols) {
+    if (plan.size && !planned(c) && c.role !== "age" && c.role !== "geo") continue
+    if (c.role === "demographic") {
+      const t = weighted(rows, c.index, wIdx, c.codes!, labelOf)
+      panels.push({ title: c.question || (norm(c.name) === "sexo" ? "Sexo" : c.name), rows: t.map(x => ({ label: x.label, value: x.value, missing: x.missing })) })
+    } else if (c.role === "age") {
+      const bins = [["18–29", 0, 29], ["30–44", 30, 44], ["45–59", 45, 59], ["60 y más", 60, 200]] as const
+      const acc = bins.map(() => 0); let total = 0
+      for (const r of rows) {
+        const a = toNumber(r[c.index]); if (a == null || Number.isNaN(a)) continue
+        const w = wIdx >= 0 ? toNumber(r[wIdx]) ?? 1 : 1
+        const i = bins.findIndex(([, lo, hi]) => a >= lo && a <= hi); if (i < 0) continue
+        acc[i] += w; total += w
+      }
+      panels.push({ title: "Edad", rows: bins.map(([l], i) => ({ label: l, value: Math.round((acc[i] / total) * 1000) / 10 })) })
+    } else if (c.role === "geo") {
+      const acc = new Map<string, number>(); let total = 0
+      for (const r of rows) { const v = text(r[c.index]); if (!v) continue; const w = wIdx >= 0 ? toNumber(r[wIdx]) ?? 1 : 1; acc.set(v, (acc.get(v) ?? 0) + w); total += w }
+      const all = [...acc.entries()].sort((a, b) => b[1] - a[1])
+      const top = all.slice(0, 6).map(([l, w]) => ({ label: titleCaseMx(l), value: Math.round((w / total) * 1000) / 10 }))
+      const rest = all.slice(6).reduce((s, [, w]) => s + w, 0)
+      if (rest) top.push({ label: `Otros ${all.length - 6} municipios`, value: Math.round((rest / total) * 1000) / 10 })
+      panels.push({ title: "Municipio", rows: top, note: `${all.length} municipios en total` })
     }
-    const opts: RawOpt[] = [...tally.entries()]
-      .map(([label, w]) => ({ label, value: Math.round((w / total) * 1000) / 10, party: partyOf(label), panel: "", line: 0 }))
-      // Real answers by size, then the fixed tail: Otro · Ninguno · No sabe (as in the Mexican press).
-      .sort((a, b) => tailRank(a.label) - tailRank(b.label) || ballot(a.party) - ballot(b.party) || (b.value ?? 0) - (a.value ?? 0))
-    return { id: p.id, section: p.section, question: p.question, type: p.type, opts, firstLine: 0 }
-  })
-  if (badWeights) issues.push({ level: "warning", where: "Datos", message: `${badWeights} ponderadores vacíos o inválidos se tomaron como 1.` })
-  return { qs, respondents: rows.length }
+  }
+  if (panels.length) out.push({ section: "Perfil de la muestra", block: { kind: "profile", id: "perfil", question: `Perfil de la muestra${wIdx >= 0 ? " (ponderado)" : ""}`, panels } })
+  return { blocks: out, respondents: rows.length, reading }
 }
+
+/** «SAN LUIS POTOSI» → «San Luis Potosi» (accents are not guessed). */
+const titleCaseMx = (s: string) => s === s.toUpperCase()
+  ? s.toLowerCase().replace(/(^|[\s-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/\b(De|Del|La|Las|Los|Y)\b/g, w => w.toLowerCase())
+  : s
 
 /* ---------------- Chart choice ---------------- */
 
@@ -260,7 +369,7 @@ function buildBlock(q: RawQ, issues: Issue[]): Block | null {
       const rows = q.opts.map(rowOf)
       const s = rows.reduce((a, r) => a + r.value, 0)
       let n = 0
-      const tone = (r: Row): "a" | "b" | "neutral" => (isNeutralLabel(r.label) ? "neutral" : n++ === 0 ? "a" : "b")
+      const tone = (r: Row): "a" | "b" | "c" | "neutral" => (isNeutralLabel(r.label) ? "neutral" : (["a", "b", "c"] as const)[Math.min(2, n++)])
       const bad = Math.abs(s - 100) > 1.5
       if (bad) issues.push({ level: "warning", where, message: `suma ${Math.round(s * 10) / 10}%: se mostrará como «Cifra por confirmar».` })
       return { kind, id, question: q.question, rows: rows.map(r => ({ ...r, tone: tone(r) })),
@@ -272,22 +381,41 @@ function buildBlock(q: RawQ, issues: Issue[]): Block | null {
 
 /* ---------------- main ---------------- */
 
-/** True when the file looks like one of the poll templates (vs. a general data table). */
+/** True when the file looks like one of the poll templates, or like raw interview data (vs. a general data table). */
 export function looksLikePoll(sheets: SheetIn[]) {
   if (findSheet(sheets, "Ficha", "Ficha técnica", "Resultados", "Preguntas", "Datos", "Microdatos")) return true
-  return sheets.some(s => s.data.slice(0, 15).some(r => r.some(c => norm(c) === "pregunta") && r.some(c => ["opcion", "respuesta"].includes(norm(c)))))
+  if (sheets.some(s => s.data.slice(0, 15).some(r => r.some(c => norm(c) === "pregunta") && r.some(c => ["opcion", "respuesta"].includes(norm(c)))))) return true
+  return !!findMicrodataSheet(sheets)
 }
 
-/** `overrides`: Ficha fields typed in the admin form (used for CSV, or files without a Ficha sheet). */
-export function importSurvey(sheets: SheetIn[], overrides: Record<string, string> = {}): ImportResult {
+/**
+ * `overrides`: Ficha fields typed in the admin form (used for CSV, or files without a Ficha sheet).
+ * `fileName`: raw bases often carry the method, state and month in their name (BASE_TEL_SLP_SEP2026).
+ */
+export function importSurvey(sheets: SheetIn[], overrides: Record<string, string> = {}, fileName = ""): ImportResult {
   const issues: Issue[] = []
-  const ficha = readFicha(findSheet(sheets, "Ficha", "Ficha técnica"), issues, overrides)
   const res = findSheet(sheets, "Resultados") ?? sheets.find(s => s.data.slice(0, 15).some(r => r.some(c => norm(c) === "pregunta") && r.some(c => ["opcion", "respuesta"].includes(norm(c)))))
-  const datos = findSheet(sheets, "Datos", "Microdatos", "Base")
+  const datos = res ? undefined : findSheet(sheets, "Datos", "Microdatos", "Base") ?? findMicrodataSheet(sheets)
+  const ficha = readFicha(findSheet(sheets, "Ficha", "Ficha técnica"), issues, overrides, !!datos)
 
   let qs: RawQ[] = []; let format: ImportResult["stats"]["format"] = null; let respondents: number | undefined
+  let direct: { section: string; block: Block }[] = []; let reading: Reading | undefined
   if (res) { qs = readResultados(res, issues); format = "resultados" }
-  else if (datos) { const d = readDatos(datos, findSheet(sheets, "Preguntas"), issues); qs = d.qs; respondents = d.respondents; format = "datos" }
+  else if (datos) {
+    const d = readDatos(datos, sheets, fileName, issues)
+    direct = d.blocks; respondents = d.respondents; reading = d.reading; format = "datos"
+    // Fill ficha fields the file itself answers (row count, fieldwork dates, file-name hints); never overwrite typed ones.
+    const inferred: string[] = []
+    const put = (k: string, v: string | undefined, from: string) => { if (v && get(ficha, k) == null) { ficha.set(norm(k), v); inferred.push(`${k}: ${v} — ${from}`) } }
+    const hint = (f: string) => reading!.hints.find(h => h.field === f)
+    put("Estado", hint("Estado")?.value, hint("Estado")?.from ?? "")
+    put("Método", hint("Método")?.value, hint("Método")?.from ?? "")
+    put("Tamaño de muestra", String(respondents), "filas del archivo")
+    put("Fecha de levantamiento", hint("Fecha de levantamiento")?.value, hint("Fecha de levantamiento")?.from ?? "")
+    const month = hint("Mes")?.value
+    put("Fecha de publicación", reading.fieldwork?.to ?? (month ? `${month}-01` : undefined), reading.fieldwork ? "último día de levantamiento; cámbiela por la fecha real de publicación" : hint("Mes")?.from ?? "")
+    if (inferred.length) issues.push({ level: "warning", where: "Ficha deducida", message: `${inferred.join(" · ")}. Confírmelo antes de publicar.` })
+  }
   else issues.push({ level: "error", where: "Archivo", message: "Falta la hoja «Resultados» (resultados agregados) o «Datos» (una fila por entrevista)." })
 
   const state = text(get(ficha, "Estado") ?? "")
@@ -297,11 +425,11 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
   const topicRaw = norm(get(ficha, "Tema") ?? "electoral")
   const topic: Topic = topicRaw.startsWith("aprob") ? "Aprobación" : topicRaw.startsWith("agenda") ? "Agenda pública" : "Electoral"
 
-  const blocks = qs.map(q => ({ q, b: buildBlock(q, issues) })).filter(x => x.b)
+  const blocks = [...qs.map(q => ({ section: q.section, b: buildBlock(q, issues) })).filter(x => x.b), ...direct.map(d => ({ section: d.section, b: d.block as Block | null }))]
   const sections: Section[] = []
-  for (const { q, b } of blocks) {
-    let s = sections.find(x => x.title === q.section)
-    if (!s) sections.push(s = { title: q.section, blocks: [] })
+  for (const { section, b } of blocks) {
+    let s = sections.find(x => x.title === section)
+    if (!s) sections.push(s = { title: section, blocks: [] })
     // Keep block ids unique inside the page
     let id = b!.id, k = 2; while (sections.some(x => x.blocks.some(y => y.id === id))) id = `${b!.id}-${k++}`
     s.blocks.push({ ...b!, id })
@@ -327,9 +455,9 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
   const errors = issues.some(i => i.level === "error")
   const title = text(get(ficha, "Título", "Titulo") ?? "") ||
     (state && published ? `Encuesta ${state} | ${cap(MONTHS[+published.slice(5, 7) - 1])} ${published.slice(0, 4)}` : "")
-  const first = sections[0]?.blocks[0]
-  const preview: Row[] = first && "rows" in first && first.kind !== "balance"
-    ? [...(first.rows as Row[])].filter(r => !isNeutralLabel(r.label)).sort((a, b) => b.value - a.value).slice(0, 3)
+  const first = sections.flatMap(s => s.blocks).find(b => ["party-bars", "party-hbars", "split", "dist"].includes(b.kind))
+  const preview: Row[] = first && "rows" in first
+    ? [...(first.rows as (Row & { missing?: boolean })[])].filter(r => !r.missing && !isNeutralLabel(r.label)).sort((a, b) => b.value - a.value).slice(0, 3).map(({ label, value, party }) => ({ label, value, party }))
     : []
 
   const poll: Poll | null = errors || !state || !published ? null : {
@@ -341,5 +469,5 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
     pdfUrl: text(get(ficha, "Informe PDF", "PDF") ?? "") || undefined,
     sections, preview,
   }
-  return { poll, issues, stats: { questions: blocks.length, sections: sections.length, format, respondents } }
+  return { poll, issues, stats: { questions: blocks.filter(x => x.b!.kind !== "profile").length, sections: sections.length, format, respondents }, reading }
 }

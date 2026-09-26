@@ -15,16 +15,19 @@ import { LineChart, ValueBars } from "@/components/charts/data-charts"
 const colorOf = (r: Row) => (r.party ? PARTIES[r.party].color : "var(--color-navy)")
 const isNeutral = (r: Row) => !!(r.party && PARTIES[r.party].neutral) || /^(no sabe|ninguno|otro)/i.test(r.label)
 
-export function Frame({ id, question, source, table, children, note, unit = "en %" }: {
+export function Frame({ id, question, source, table, children, note, unit = "en %", pending }: {
   id: string; question: string; source: string; table: { head: string[]; rows: (string | number)[][] }
-  children: ReactNode; note?: ReactNode; unit?: string | null
+  children: ReactNode; note?: ReactNode; unit?: string | null; pending?: boolean
 }) {
   const [showTable, setShowTable] = useState(false)
   return (
     <figure id={id} className="m-0 grid scroll-mt-24 gap-5 rounded-2xl border border-line bg-surface p-5 md:p-7">
       <figcaption className="grid gap-1">
         <h3 className="m-0 max-w-[52ch] text-balance text-lg font-semibold leading-snug md:text-xl">{question}</h3>
-        {unit && <span className="font-mono text-xs text-ink-soft">{unit}</span>}
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {unit && <span className="font-mono text-xs text-ink-soft">{unit}</span>}
+          {pending && <span className="border border-signal/60 bg-signal/10 px-1.5 py-px font-mono text-[11px] text-[#8A3A12]">texto de la pregunta pendiente</span>}
+        </span>
       </figcaption>
       {note}
       {showTable ? <DataTable {...table} /> : children}
@@ -243,14 +246,15 @@ function Balance({ b, source }: { b: Extract<Block, { kind: "balance" }>; source
 }
 
 /* ---------- 100% split bar ---------- */
-const TONE = { a: "var(--color-navy)", b: "var(--color-gold)", neutral: "var(--color-nosabe)" } as const
-const TONE_TEXT = { a: "text-white", b: "text-night", neutral: "text-night" } as const
+// Three distinct answers never share a colour: navy, gold, sky. No sabe / No contesta is grey.
+const TONE = { a: "var(--color-navy)", b: "var(--color-gold)", c: "var(--color-sky)", neutral: "var(--color-nosabe)" } as const
+const TONE_TEXT = { a: "text-white", b: "text-night", c: "text-night", neutral: "text-night" } as const
 
 function Split({ b, source }: { b: Extract<Block, { kind: "split" }>; source: string }) {
   const total = b.rows.reduce((s, r) => s + r.value, 0)
   const flagged = !!b.flag
   return (
-    <Frame id={b.id} question={b.question} source={source}
+    <Frame id={b.id} question={b.question} source={source} pending={b.pending}
       table={{ head: ["Respuesta", "%"], rows: b.rows.map(r => [r.label, r.value]) }}
       note={flagged ? (
         <p className="m-0 flex gap-2.5 rounded-xl border border-signal/50 bg-signal/10 p-3.5 text-sm">
@@ -266,7 +270,7 @@ function Split({ b, source }: { b: Extract<Block, { kind: "split" }>; source: st
             {b.rows.map(r => (
               <Tip key={r.label} text={`${r.label}: ${pct(r.value)}`} className="h-full" >
                 <div className={cn("flex h-full items-center px-2 font-mono text-sm font-semibold", TONE_TEXT[r.tone])}
-                     style={{ background: TONE[r.tone], width: "100%" }}>{r.value >= 8 ? r.value : ""}</div>
+                     style={{ background: TONE[r.tone], width: "100%" }}>{r.value >= 8 ? Math.round(r.value) : ""}</div>
               </Tip>
             )).map((el, i) => <div key={i} className="h-full" style={{ width: `${(b.rows[i].value / total) * 100}%` }}>{el}</div>)}
           </div>
@@ -274,12 +278,125 @@ function Split({ b, source }: { b: Extract<Block, { kind: "split" }>; source: st
             {b.rows.map(r => (
               <span key={r.label} className="inline-flex items-center gap-1.5">
                 <i className="inline-block size-2.5 rounded-sm" style={{ background: TONE[r.tone] }} />
-                {r.label} <b className="font-mono tabular-nums">{r.value}</b>
+                {r.label} <b className="font-mono tabular-nums">{Math.round(r.value)}</b>
               </span>
             ))}
           </div>
         </div>
       )}
+    </Frame>
+  )
+}
+
+/* ---------- Distribution (interpreted microdata) ----------
+ * order "value": a ranking, the leader in gold (e.g. the main problem).
+ * order "code": questionnaire order (a scale, or answers without labels), all navy: nobody "wins".
+ * No sabe / No contesta is always grey and last. Whole numbers, as the Mexican press prints them. */
+function Dist({ b, source }: { b: Extract<Block, { kind: "dist" }>; source: string }) {
+  const max = Math.max(1, ...b.rows.map(r => r.value))
+  const lead = b.order === "value" ? Math.max(...b.rows.filter(r => !r.missing).map(r => r.value)) : NaN
+  return (
+    <Frame id={b.id} question={b.question} source={source} pending={b.pending}
+      table={{ head: ["Respuesta", "%"], rows: b.rows.map(r => [r.label, r.value]) }}>
+      <div className="grid gap-5">
+        <ul className="m-0 grid list-none gap-[6px] p-0">
+          {b.rows.map(r => (
+            <li key={r.label}>
+              <Tip text={`${r.label}: ${pct(r.value)}`} className="grid grid-cols-[minmax(6.5rem,38%)_1fr_3ch] items-center gap-3">
+                <span className={cn("text-right text-sm leading-tight", r.missing ? "text-ink-soft" : "font-medium")}>{r.label}</span>
+                <span className="block h-5">
+                  <span className="block h-full origin-left rounded-r-[2px] animate-[grow_.7s_cubic-bezier(.2,.7,.2,1)_both]"
+                        style={{ width: `${(r.value / max) * 100}%`, minWidth: 2,
+                          background: r.missing ? "var(--color-nosabe)" : r.value === lead ? "var(--color-gold)" : "var(--color-navy)" }} />
+                </span>
+                <span className="font-mono text-sm font-semibold tabular-nums">{Math.round(r.value)}</span>
+              </Tip>
+            </li>
+          ))}
+        </ul>
+        {b.quotes && b.quotes.length > 0 && (
+          <div className="grid gap-2 border-t border-line pt-4">
+            <span className="font-mono text-[11px] uppercase tracking-[.14em] text-ink-soft">En palabras de los entrevistados</span>
+            <ul className="m-0 grid list-none gap-1.5 p-0 text-[15px] sm:grid-cols-2 sm:gap-x-6">
+              {b.quotes.map(q => <li key={q} className="border-l-2 border-gold pl-3 italic text-ink">«{q}»</li>)}
+            </ul>
+          </div>
+        )}
+      </div>
+    </Frame>
+  )
+}
+
+/* ---------- Battery: one 100% row per item, shared legend ---------- */
+// Answer codes run in order, so a single-hue ramp (dark → light) reads as a scale; No sabe is grey.
+const RAMP = ["#1F2870", "#2E3A9C", "#5C6BC0", "#8EA0DC", "#B9C6EC", "#DCE3F6"]
+const rampIdx = (i: number, n: number) => (n <= 1 ? 1 : Math.round((i * (RAMP.length - 1)) / Math.max(1, n - 1)))
+const ramp = (i: number, n: number) => RAMP[rampIdx(i, n)]
+function Stack({ b, source }: { b: Extract<Block, { kind: "stack" }>; source: string }) {
+  const regular = b.legend.filter(l => !l.missing).length
+  const color = (i: number) => (b.legend[i].missing ? "var(--color-nosabe)" : ramp(i, regular))
+  const dark = (i: number) => !b.legend[i].missing && rampIdx(i, regular) <= 2   // white text only where it passes 4.5:1
+  return (
+    <Frame id={b.id} question={b.question} source={source} pending={b.pending}
+      table={{ head: ["Reactivo", ...b.legend.map(l => l.label)], rows: b.rows.map(r => [r.label, ...r.values]) }}>
+      <div className="grid gap-4">
+        <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          {b.legend.map((l, i) => (
+            <span key={l.label} className={cn("inline-flex items-center gap-1.5", l.missing && "text-ink-soft")}>
+              <i className="inline-block size-2.5 rounded-xs" style={{ background: color(i) }} />{l.label}
+            </span>))}
+        </div>
+        <ul className="m-0 grid list-none gap-2.5 p-0">
+          {b.rows.map(r => {
+            const total = r.values.reduce((s, v) => s + v, 0) || 1
+            return (
+              <li key={r.label} className="grid gap-1 md:grid-cols-[minmax(7rem,30%)_1fr] md:items-center md:gap-3">
+                <span className="text-sm font-medium leading-tight md:text-right">{r.label}</span>
+                <div className="flex h-7 gap-[2px] overflow-hidden rounded-[2px]">
+                  {r.values.map((v, i) => v > 0 && (
+                    <div key={i} style={{ width: `${(v / total) * 100}%` }} className="h-full">
+                      <Tip text={`${r.label} · ${b.legend[i].label}: ${pct(v)}`} className="h-full">
+                        <div className={cn("flex h-full items-center px-1.5 font-mono text-xs font-semibold", dark(i) ? "text-white" : "text-night")}
+                             style={{ background: color(i) }}>{v >= 9 ? Math.round(v) : ""}</div>
+                      </Tip>
+                    </div>))}
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </Frame>
+  )
+}
+
+/* ---------- Sample profile: small panels, quiet colours (it describes who answered, not a result) ---------- */
+function Profile({ b, source }: { b: Extract<Block, { kind: "profile" }>; source: string }) {
+  return (
+    <Frame id={b.id} question={b.question} source={source}
+      table={{ head: ["Variable", "Categoría", "%"], rows: b.panels.flatMap(p => p.rows.map(r => [p.title, r.label, r.value])) }}>
+      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+        {b.panels.map(p => {
+          const max = Math.max(1, ...p.rows.map(r => r.value))
+          return (
+            <div key={p.title} className="grid content-start gap-2">
+              <div className="flex items-baseline justify-between gap-2 border-b border-line pb-1.5">
+                <span className="text-sm font-semibold">{p.title}</span>
+                {p.note && <span className="font-mono text-[11px] text-ink-soft">{p.note}</span>}
+              </div>
+              <ul className="m-0 grid list-none gap-1 p-0">
+                {p.rows.map(r => (
+                  <li key={r.label} className="grid grid-cols-[minmax(0,48%)_1fr_3ch] items-center gap-2 text-[13px]">
+                    <span className={cn("leading-tight", r.missing && "text-ink-soft")}>{r.label}</span>
+                    <span className="block h-2.5"><span className="block h-full rounded-r-[2px]"
+                      style={{ width: `${(r.value / max) * 100}%`, minWidth: 2, background: r.missing ? "var(--color-nosabe)" : "var(--color-ink-soft)" }} /></span>
+                    <span className="text-right font-mono tabular-nums">{Math.round(r.value)}</span>
+                  </li>))}
+              </ul>
+            </div>
+          )
+        })}
+      </div>
     </Frame>
   )
 }
@@ -294,5 +411,8 @@ export function ChartBlock({ block, source }: { block: Block; source: string }) 
     case "rank": return <Rank b={block} source={source} />
     case "balance": return <Balance b={block} source={source} />
     case "split": return <Split b={block} source={source} />
+    case "dist": return <Dist b={block} source={source} />
+    case "stack": return <Stack b={block} source={source} />
+    case "profile": return <Profile b={block} source={source} />
   }
 }
