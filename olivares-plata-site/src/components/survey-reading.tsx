@@ -4,6 +4,7 @@ import type { SheetIn } from "@/lib/survey-import"
 import type { ColumnReading, Reading, Role } from "@/lib/survey-interpreter"
 import { buildCompletionBook } from "@/lib/codebook-template"
 import { cn } from "@/lib/utils"
+import { saveFile } from "@/lib/save-file"
 
 /** How each role is named for staff, and in which group it is listed. */
 const ROLE: Record<Role, { label: string; group: "results" | "profile" | "ficha" | "skip" | "pii" }> = {
@@ -50,7 +51,9 @@ export function SurveyReading({ reading, datos, fileName }: { reading: Reading; 
         ws["!cols"] = s.rows[0].map((_, i) => ({ wch: s.sheet === "Datos" ? 10 : i === 1 ? 60 : i === 2 ? 34 : 16 }))
         XLSX.utils.book_append_sheet(wb, ws, s.sheet)
       }
-      XLSX.writeFile(wb, fileName.replace(/^(?=[a-f]*\d)[0-9a-f]{8}-/i, "").replace(/\.(xlsx|xls|csv)$/i, "") + "_para_completar.xlsx")
+      const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer
+      await saveFile(fileName.replace(/^(?=[a-f]*\d)[0-9a-f]{8}-/i, "").replace(/\.(xlsx|xls|csv)$/i, "") + "_para_completar.xlsx",
+        new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }))
     } finally { setBusy(false) }
   }
 

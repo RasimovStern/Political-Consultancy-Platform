@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react"
+import { saveFile } from "@/lib/save-file"
 import { Link } from "react-router-dom"
 import { Check, ClipboardPaste, Download, ExternalLink, ImageUp, Info, Link2, Loader2, Pencil, RefreshCw, RotateCcw, Save, Sparkles, Trash2, TriangleAlert } from "lucide-react"
 import { PressCard } from "@/components/press-card"
@@ -186,9 +187,7 @@ export function PressAdmin() {
   }
   const exportJson = () => {
     const list = getPressDrafts().map(({ draft: _d, ...rest }) => rest) // eslint-disable-line @typescript-eslint/no-unused-vars
-    const a = document.createElement("a")
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(list, null, 2)], { type: "application/json" }))
-    a.download = `medios-${new Date().toISOString().slice(0, 10)}.json`; a.click(); URL.revokeObjectURL(a.href)
+    saveFile(`medios-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(list, null, 2))
   }
   const chip = (on: boolean) => cn("inline-flex cursor-pointer items-center gap-1.5 rounded-xs border px-2.5 py-1 text-[13px] font-medium", on ? "border-navy bg-navy text-white" : "border-line-strong bg-transparent text-ink")
   const SUMMARY_LABEL: Record<SummarySource, string> = { ia: "Resumen con IA (Claude)", "ia-texto": "Resumen con IA (Claude)", automatico: "Resumen automático (sin IA)", texto: "Resumen automático (sin IA)" }

@@ -4,7 +4,7 @@
  * Pure function: takes the workbook's sheets as row arrays (from read-excel-file in the browser,
  * or its /node build in tests) and returns a Poll plus a validation report. Nothing is published.
  *
- * Two accepted formats (see public/plantilla-encuesta.xlsx):
+ * Two accepted formats (templates in src/assets/templates/):
  *  A) "Resultados": aggregated results, one row per answer option.
  *  B) "Datos": raw microdata, one row per respondent (optional "Ponderador" weight column);
  *     percentages are computed here. Optional "Preguntas" sheet says which columns to chart.

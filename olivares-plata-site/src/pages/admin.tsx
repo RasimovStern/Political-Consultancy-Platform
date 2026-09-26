@@ -15,6 +15,9 @@ import { understand, type Schema } from "@/lib/dataset-schema"
 import { getDrafts, removeDraft, saveDraft } from "@/content/drafts"
 import { date } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import { saveFile, saveUrl } from "@/lib/save-file"
+import tplResultados from "@/assets/templates/plantilla-encuesta-resultados.xlsx?url"
+import tplMicrodatos from "@/assets/templates/plantilla-encuesta-microdatos.xlsx?url"
 
 const MAX_MB = 70
 
@@ -89,11 +92,7 @@ export function AdminPage() {
     try { await navigator.clipboard.writeText(json); setNotice("JSON copiado al portapapeles.") }
     catch { setNotice("No se pudo copiar automáticamente. Use «Descargar JSON».") }
   }
-  const downloadJson = () => {
-    const a = document.createElement("a")
-    a.href = URL.createObjectURL(new Blob([json], { type: "application/json" }))
-    a.download = `${result!.poll!.slug}.json`; a.click(); URL.revokeObjectURL(a.href)
-  }
+  const downloadJson = () => { saveFile(`${result!.poll!.slug}.json`, json) }
   const save = () => {
     if (!result?.poll) return
     setNotice(saveDraft(result.poll, fileName) ? "Borrador guardado en este navegador. Ya aparece en Encuestas con la etiqueta «Borrador»." : "Este navegador no permite guardar borradores (modo privado).")
@@ -116,12 +115,12 @@ export function AdminPage() {
             <p className="m-0 text-ink-soft">Suba el Excel de la encuesta y el sitio genera las gráficas automáticamente. Primero verá una vista previa con avisos; nada se publica solo.</p>
             <div className="grid gap-2 border-t border-line pt-4">
               <span className="text-sm font-semibold">Plantillas</span>
-              <a href="plantilla-encuesta-resultados.xlsx" download className="flex items-start gap-3 border border-line bg-surface p-3 text-ink no-underline hover:border-ink">
+              <a href={tplResultados} download="plantilla-encuesta-resultados.xlsx" onClick={e => { e.preventDefault(); saveUrl("plantilla-encuesta-resultados.xlsx", tplResultados) }} className="flex items-start gap-3 border border-line bg-surface p-3 text-ink no-underline hover:border-ink">
                 <FileSpreadsheet size={18} className="mt-0.5 flex-none text-navy" />
                 <span className="grid gap-0.5"><b className="text-sm">Resultados agregados</b><span className="text-[13px] text-ink-soft">Una fila por opción, con su %. Lo más común.</span></span>
               </a>
               <p className="m-0 text-[13px] text-ink-soft">También acepta <b>.xls</b> y <b>.csv</b> con las mismas columnas, y tablas de datos generales (por ejemplo del Banco Mundial o INEGI), que se convierten en gráficas de evolución o ranking.</p>
-              <a href="plantilla-encuesta-microdatos.xlsx" download className="flex items-start gap-3 border border-line bg-surface p-3 text-ink no-underline hover:border-ink">
+              <a href={tplMicrodatos} download="plantilla-encuesta-microdatos.xlsx" onClick={e => { e.preventDefault(); saveUrl("plantilla-encuesta-microdatos.xlsx", tplMicrodatos) }} className="flex items-start gap-3 border border-line bg-surface p-3 text-ink no-underline hover:border-ink">
                 <FileSpreadsheet size={18} className="mt-0.5 flex-none text-navy" />
                 <span className="grid gap-0.5"><b className="text-sm">Microdatos</b><span className="text-[13px] text-ink-soft">Una fila por entrevista; el sitio calcula los % ponderados.</span></span>
               </a>
