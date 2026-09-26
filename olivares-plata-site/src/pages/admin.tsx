@@ -8,6 +8,7 @@ import { importSurvey, looksLikePoll, type ImportResult, type SheetIn } from "@/
 import { importDataset, type DatasetResult } from "@/lib/dataset-import"
 import { DatasetExplorer } from "@/components/dataset-explorer"
 import { WikiLookup } from "@/components/wiki-lookup"
+import { SurveyReading } from "@/components/survey-reading"
 import { PressAdmin } from "@/components/press-admin"
 import { ElectionExplorer } from "@/components/election-explorer"
 import { understand, type Schema } from "@/lib/dataset-schema"
@@ -62,7 +63,7 @@ export function AdminPage() {
       const { readSpreadsheet } = await import("@/lib/read-spreadsheet")   // SheetJS loads only on this page
       const read = await readSpreadsheet(file)
       setSheets(read)
-      if (looksLikePoll(read)) setResult(importSurvey(read))
+      if (looksLikePoll(read)) setResult(importSurvey(read, {}, file.name))
       else {
         // Understand the file first: election results get the election explorer; other tables the general one.
         setResult(null)
@@ -180,10 +181,13 @@ export function AdminPage() {
           </section>
         )}
 
+        {/* What the interpreter understood from a raw interview base */}
+        {result?.reading && <SurveyReading key={fileName} reading={result.reading} fileName={fileName} datos={sheets?.find(s => s.sheet === result.reading!.sheet)} />}
+
         {/* Ficha form: CSV files (no sheets) or Excel files without a «Ficha» sheet */}
         {result && sheets && result.issues.some(i => i.where === "Ficha" && i.level === "error") && (
           <form className="grid gap-4 border border-line bg-surface p-6"
-            onSubmit={e => { e.preventDefault(); setResult(importSurvey(sheets, overrides)) }}>
+            onSubmit={e => { e.preventDefault(); setResult(importSurvey(sheets, overrides, fileName)) }}>
             <div className="grid gap-1">
               <h3 className="m-0 text-lg font-semibold">Complete los datos de la encuesta</h3>
               <p className="m-0 text-sm text-ink-soft">El archivo tiene los resultados pero no la hoja «Ficha» (un CSV no puede tener hojas). Escriba aquí lo mínimo:</p>

@@ -103,6 +103,34 @@ The site fetches public information live from the visitor's browser. Both APIs a
 - **Hosting note:** if the host sets a Content-Security-Policy, allow `connect-src https://www.wikidata.org https://query.wikidata.org https://*.wikipedia.org` and `img-src https://upload.wikimedia.org`.
 - **Tests:** `npm run test:wiki` runs 13 cases with recorded API response shapes. The live APIs can't be reached from the build sandbox.
 
+## Raw interview bases: the interpreter (src/lib/survey-interpreter.ts)
+Bases usually arrive as the field team saves them, like `BASE_TEL_SLP_SEP2026.xlsx`: one sheet called «Sheet1», one row per interview, answers as numeric codes, no labels, no Ficha. The site no longer needs the template for these. It **reads the file first, then decides what to draw**.
+
+**What it recognises** (from column names, value patterns and the file name):
+| Found | Example | What happens |
+|---|---|---|
+| Interview ID | `FOLIO` | ignored |
+| Personal data | `TELEFONO`, names, e-mails | never used or published; a warning asks to delete it (LFPDPPP) |
+| Weight | `POND`, `PESO`, `FACTOR` | weighted %; warns about zero weights and a low effective sample (Kish) |
+| Fieldwork date | `FECHA` (Excel serial numbers) | «Fecha de levantamiento: 2 al 4 de septiembre de 2026» |
+| Constants | `TIPO`, `FILTRO` (same value in every row) | ignored |
+| Geography | `MUNICIPIO` | sample profile + «36 municipios» |
+| Age in years | `EDAD` | profile, grouped 18–29 / 30–44 / 45–59 / 60+ |
+| Classification | `SEXO`, `ESCOLARIDAD`…, and short columns after the last question (`E`, `F`, `G`) | «Perfil de la muestra», never mixed with results |
+| Open answer + coded version | `P1` + `P1_COD` | ranking by size; codes named after the verbatims; a few real quotes |
+| Battery | `P5A`–`P5D` | one stacked 100% chart, one row per item |
+| Missing codes | `98`, `99` next to 1–8 | «No sabe / No contesta», grey, last |
+| File name | `TEL` · `SLP` · `SEP2026` | method, state and month for the Ficha |
+| Broken accents | `estÃ©` | repaired to `esté` |
+
+**Chart choice after reading:** ≤ 3 answers → split bar (navy / gold / sky; never two answers in one colour) · battery → stacked rows · coded open answer → ranking, leader gold · labelled parties → party bars · labelled scale (muy/algo/poco…) → questionnaire order · codes without labels → questionnaire order, all navy (no «winner»). Charts show whole numbers, as the press prints them; «Ver tabla» keeps the decimal.
+
+**«Cómo se entendió el archivo»** (admin) shows a one-line summary, every column grouped by role, the **assumptions to confirm** (e.g. SEXO 1 = Hombre by INEGI convention, labels deduced from verbatims) and **what's missing** to publish.
+
+**Making it exact: «Descargar libro para completar».** It downloads the same base (without personal data) plus Ficha, Preguntas and Etiquetas sheets **prefilled with everything already understood**. Staff type the question wording and the answer labels (1 = Aprueba…) and upload it again: the «Opción 1» and «texto de la pregunta pendiente» tags disappear. An **Etiquetas** sheet (Columna · Código · Etiqueta) is accepted in any microdata file. New «Tipo» values: `escala`, `abierta`, `batería`, `perfil`, `omitir`.
+
+**Tests:** `test/import.test.ts` sections 11–13 run on `test/fixtures/prueba-BASE_TEL_SLP_SEP2026.xlsx`, a synthetic base with the same shape and traps as the real one (`node scripts/make-base-cruda.mjs` regenerates it). Real bases stay out of the repository: they contain respondents' phone numbers.
+
 ## General data tables (World Bank, INEGI, CONAPO…)
 If a file isn't a poll template, the page looks for a data table:
 - the header row, even under metadata lines like «Data Source»
@@ -135,7 +163,7 @@ Templates live in `public/`, and the admin page links to them.
 | % | number (32) or an Excel percentage (32%). Both work |
 | Positiva / Negativa / Ns/Nc | only for opinion-of-people questions |
 
-**B. Microdatos** (`plantilla-encuesta-microdatos.xlsx`): sheet **Datos**, one row per interview, with an optional **Ponderador** column. The site computes the weighted %. An optional **Preguntas** sheet (Columna · Pregunta · Sección · Tipo) says which columns to chart. Without it, every column with 2–15 distinct answers is charted, except ids, weights and similar.
+**B. Microdatos** (`plantilla-encuesta-microdatos.xlsx`, or any raw base: see «Raw interview bases» above): sheet **Datos**, one row per interview, with an optional **Ponderador** column. The site computes the weighted %. An optional **Preguntas** sheet (Columna · Pregunta · Sección · Tipo) says which columns to chart. Without it, every column with 2–15 distinct answers is charted, except ids, weights and similar.
 
 Both formats need a **Ficha** sheet (Campo | Valor). **Estado** and **Fecha de publicación** are required.
 
