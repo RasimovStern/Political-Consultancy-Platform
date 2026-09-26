@@ -148,7 +148,7 @@ Regions and groups (World, Latin America…) are recognised from a «Metadata - 
 «Copiar gráfica (JSON)» gives a chart block (`line` / `values`) that can be added to a poll page as context.
 
 ## Two accepted poll formats
-Templates live in `public/`, and the admin page links to them.
+Templates live in `src/assets/templates/`, and the admin page offers them for download.
 
 **A. Resultados agregados** (`plantilla-encuesta-resultados.xlsx`): one row per answer option.
 | Column | Meaning |

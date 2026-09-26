@@ -152,7 +152,7 @@ def save(wb, path):
 
 # 1) Template: aggregated results (two example questions)
 wb = Workbook(); instrucciones(wb, "resultados"); ficha(wb); resultados(wb, SONORA[:8] + SONORA[-2:])
-save(wb, "public/plantilla-encuesta-resultados.xlsx")
+save(wb, "src/assets/templates/plantilla-encuesta-resultados.xlsx")
 
 # 2) Template: microdata
 wb = Workbook(); instrucciones(wb, "datos"); ficha(wb, {"Título": "", "Titular": ""})
@@ -167,7 +167,7 @@ for i, r in enumerate([["P1_partido", "Si hoy hubiera elecciones, ¿por cuál pa
     for j, v in enumerate(r, 1):
         ws.cell(row=i, column=j, value=v).fill = INPUT
 style(ws, [16, 52, 22, 12])
-save(wb, "public/plantilla-encuesta-microdatos.xlsx")
+save(wb, "src/assets/templates/plantilla-encuesta-microdatos.xlsx")
 
 # 3) Fixture: full Sonora poll in the aggregated format (misprint kept on purpose)
 wb = Workbook(); instrucciones(wb, "resultados"); ficha(wb); resultados(wb, SONORA)
