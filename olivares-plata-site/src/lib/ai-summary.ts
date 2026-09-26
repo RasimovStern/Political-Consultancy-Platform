@@ -5,9 +5,9 @@
  *     own Claude account, asked for consent on first use). Absent on the real site.
  * Returns null when neither is available; the caller keeps the automatic summary.
  */
-import { cleanSummary, summaryPrompt, type SummaryInput } from "@/lib/summary-prompt"
+import { parseAiAnswer, summaryPrompt, type SummaryInput } from "@/lib/summary-prompt"
 
-export type AiResult = { summary: string; via: "servidor" | "claude-app" } | { summary: null; reason: string }
+export type AiResult = { summary: string; title: string | null; via: "servidor" | "claude-app" } | { summary: null; reason: string }
 
 type Sample = (input: string, o?: { modelTier?: string; signal?: AbortSignal }) => Promise<{ text: string }>
 const claudeRuntime = () => (window as unknown as { claude?: { use?: (n: string) => Promise<unknown> } }).claude
@@ -19,7 +19,7 @@ export async function aiSummarize(a: SummaryInput, signal?: AbortSignal): Promis
       method: "POST", signal, headers: { "content-type": "application/json" }, body: JSON.stringify(a),
     })
     const j = r.headers.get("content-type")?.includes("json") ? await r.json() : null
-    if (r.ok && j?.summary) return { summary: j.summary, via: "servidor" }
+    if (r.ok && j?.summary) return { summary: j.summary, title: j.title ?? null, via: "servidor" }
     if (j?.error) reason = j.error
   } catch (e) { if ((e as Error).name === "AbortError") return { summary: null, reason: "cancelado" } }
 
@@ -29,7 +29,7 @@ export async function aiSummarize(a: SummaryInput, signal?: AbortSignal): Promis
       const sample = await rt.use("sample") as Sample | null
       if (sample) {
         const { text } = await sample(summaryPrompt(a), { modelTier: "quick", signal })
-        const s = cleanSummary(text); if (s) return { summary: s, via: "claude-app" }
+        const out = parseAiAnswer(text); if (out.summary) return { summary: out.summary, title: out.title, via: "claude-app" }
       }
     } catch (e) {
       const code = (e as { code?: string }).code

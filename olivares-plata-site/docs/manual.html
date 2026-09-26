@@ -118,9 +118,11 @@
       <li><a href="#access">Access</a></li>
       <li><a href="#tour">What's on the site</a></li>
       <li><a href="#upload">Publish a poll</a></li>
+      <li><a href="#questionnaire">Add the questionnaire</a></li>
       <li><a href="#example">Worked example</a></li>
       <li><a href="#reading">How files are read</a></li>
       <li><a href="#charts">Which chart, when</a></li>
+      <li><a href="#datafiles">Data and election files</a></li>
       <li><a href="#press">Press notes</a></li>
       <li><a href="#preview">Preview vs. real site</a></li>
       <li><a href="#dev">For the developer</a></li>
@@ -178,7 +180,7 @@
         <li><b class="t">Open Administración</b>
           <p>Top menu → <span class="btn">Administración</span>. On a phone: ☰ → Equipo → Administración.</p></li>
         <li><b class="t">Drop the Excel file in the dashed box</b>
-          <p>Accepts <code>.xlsx</code>, <code>.xls</code> and <code>.csv</code>, up to 70&nbsp;MB. The file is read inside your browser and never uploaded anywhere. Name files the usual way (<code>BASE_TEL_SLP_SEP2026.xlsx</code>): the site reads the method (TEL), the state (SLP) and the month (SEP2026) from the name.</p></li>
+          <p>Accepts <code>.xlsx</code>, <code>.xls</code> and <code>.csv</code>, up to 70&nbsp;MB, plus the Word questionnaire (<code>.docx</code>): drop both together or one after the other. Files are read inside your browser and never uploaded anywhere. Name files the usual way (<code>BASE_TEL_SLP_SEP2026.xlsx</code>): the site reads the method (TEL), the state (SLP) and the month (SEP2026) from the name.</p></li>
         <li><b class="t">Read «Cómo se entendió el archivo»</b>
           <p>A one-line summary, then every column sorted into Resultados, Perfil de la muestra, Ficha técnica, No se usan and Datos personales. Hover a column to see why. Two lists matter:</p>
           <ul class="plain">
@@ -202,6 +204,18 @@
       <p class="note"><b>Aggregated results work too.</b> If you only have the percentages (one row per answer), use the <span class="btn">Resultados agregados</span> template at the top of Administración. That's how the Sonora poll was built.</p>
     </section>
 
+    <section id="questionnaire">
+      <h2>Add the questionnaire (.docx)</h2>
+      <p class="lede">The Word questionnaire is the base's codebook. With it, every chart gets the real question wording and every code its label, without filling in a workbook.</p>
+      <ul class="plain">
+        <li><b>How questions are paired:</b> Word's automatic numbering gives each question its number, so question 7 goes with column <code>P7</code>. A battery (<code>P5A–P5D</code>) matches a question with lettered items (a. b. c.) or one line per person with its own answer box. Lettered questions (B. FILTRO, D. SEXO, E., F., G.) go with the column of the same name.</li>
+        <li><b>What it reads:</b> options like «1. Aprueba&nbsp;&nbsp;2. Desaprueba&nbsp;&nbsp;3. NS/NC», special codes like «(8=Otro; 9=No sabe)», open questions («ANOTAR»), instructions in capitals (removed), who the poll is for («para el periódico LA CRÓNICA») and the method.</li>
+        <li><b>What it fixes and tells you:</b> a special code that repeats an option number («5=Otro» when option 5 is a candidate) moves to the next free number. Special codes the base numbered differently are renumbered to match the data. Codes in the data that the questionnaire doesn't define are listed.</li>
+        <li><b>What you see:</b> a «Cuestionario» card with a table: base column · question number · wording · ✓ or ⚠. Anything with ⚠ needs a look. «Ver el cuestionario completo» shows every question with its options, even before the base is uploaded.</li>
+      </ul>
+      <p class="note"><b>SLP, September 2026:</b> 24 of 24 questions matched. Five to confirm: P11 (codes 4–6 renumbered to Otro / Ninguno / NS/NC), P12–P14 (questionnaire says «5=Otro» but 5 is a candidate; taken as 6, 7, 8), P15 (code 7 exists in the base but not in the questionnaire).</p>
+    </section>
+
     <section id="example">
       <h2>Worked example: San Luis Potosí, September 2026</h2>
       <p>This is what happened with <code>BASE_TEL_SLP_SEP2026.xlsx</code>: one sheet, 41 columns and 403 interviews, with no labels and no ficha.</p>
@@ -223,6 +237,7 @@
           <tr><td class="n">MUNICIPIO, SEXO, EDAD, E, F, G</td><td>Who was interviewed</td><td>«Perfil de la muestra», separate from results</td></tr>
         </tbody>
       </table></div>
+      <p>With the questionnaire added, the same file gives 16 charts in five sections (Agenda pública, Gobierno y evaluación, Preferencia electoral, Imagen de personajes, Perfil de la muestra). The three careos P12–P14 become one chart with party colours, and the opinion of the eight people (P10A–H) becomes a positive/negative chart sorted by balance.</p>
       <p class="note"><b>Something to raise with whoever weighted the data.</b> 12 interviews have POND = 0, and the weights run from 0 to 11.14. The effective sample is about 158 of 403 (Kish), so the real margin of error is wider than 403 interviews suggests. The site flags this under «Supuestos».</p>
     </section>
 
@@ -259,15 +274,31 @@
           <tr><td>Battery (same options, several items)</td><td>One stacked row per item</td><td>Navy ramp, dark to light</td></tr>
           <tr><td>Open answer, coded</td><td>Ranking by size + quotes</td><td>Leader gold, rest navy</td></tr>
           <tr><td>Scale or codes without labels</td><td>Bars in questionnaire order</td><td>All navy (no «winner»)</td></tr>
+          <tr><td>Battery with positive/negative answers (opinion, approval)</td><td>Diverging bars sorted by balance</td><td>Negative orange, positive navy</td></tr>
+          <tr><td>Same question asked with different candidates (careos)</td><td>One chart, one panel per scenario, shared scale</td><td>Party colours; Otro/Ninguno/NS grey</td></tr>
           <tr><td>Sample profile</td><td>Small panels at the end</td><td>Quiet grey</td></tr>
         </tbody>
       </table></div>
       <p class="soft">Charts show whole numbers, as the press prints them. «Ver tabla» under each chart shows the exact figures with one decimal.</p>
     </section>
 
+    <section id="datafiles">
+      <h2>Data and election files</h2>
+      <p class="lede">Administración also opens files that aren't polls, such as World Bank or INEGI tables and election results. Every file starts with the same «Cómo se entendió el archivo» panel: a summary, the columns grouped by role, and what was assumed. Every chart comes with its statistics.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>File</th><th>Views</th><th>Statistics shown</th></tr></thead>
+        <tbody>
+          <tr><td>Countries or states × years (e.g. World Bank population)</td><td>Evolución (up to 6 series) · Ranking of any year</td><td>A written reading of each line; first and last value, total change, annual growth rate, minimum and maximum with year, mean, median, standard deviation, linear trend and R², largest rise and fall, years with data. In the ranking: distribution (median, Q1–Q3, extremes, top-10 share) and each highlighted row's place and percentile.</td></tr>
+          <tr><td>One country × many indicators (e.g. <code>API_MEX…</code>, 1,498 indicators)</td><td>Indicador (search, 24 topics) · Panorama (every indicator's latest value and 10-year change)</td><td>The same series statistics, the indicator's definition and source. Indicators with different units never share a chart; percentages change in points.</td></tr>
+          <tr><td>Election results (e.g. GERDA municipal elections)</td><td>Resultado · Evolución · Ranking · Total</td><td>Winner and margin, effective number of parties, turnout and its rank, change since the previous election, per-party statistics over time, distribution in rankings, and how many units each party wins.</td></tr>
+        </tbody>
+      </table></div>
+      <p class="soft">Turnout given as 0–1 is shown as a percentage (0.8 → 80%). When a file has CDU/CSU and also CDU and CSU, results show the union only, so nothing is counted twice.</p>
+    </section>
+
     <section id="press">
       <h2>Press notes and interviews</h2>
-      <p>In Administración → <span class="btn">Agregar nota de prensa</span>, paste the article or video link. Headline, image, outlet and a Spanish summary fill in by themselves; everything stays editable. If a site blocks the lookup (paywalls), a yellow box asks you to paste the article text instead. Notes save in this browser; <span class="btn">Descargar JSON para publicar</span> gives the file for the developer.</p>
+      <p>In Administración → <span class="btn">Agregar nota de prensa</span>, paste the article or video link. Image, outlet, country and date fill in by themselves, and Claude writes the <b>headline and summary in Spanish</b>, even for Portuguese or English articles. Two buttons switch between «Titular en español (IA)» and «Titular del medio». Anything you edit stays yours: «Volver a leer» never overwrites it. If a site blocks the lookup (paywalls), a yellow box asks you to paste the article text instead. Notes save in this browser; <span class="btn">Descargar JSON para publicar</span> gives the file for the developer.</p>
       <p class="soft">In the preview, the AI summary uses your own Claude account and asks permission the first time. On the hosted site it uses the firm's API key.</p>
     </section>
 
@@ -280,7 +311,7 @@
           <tr><td>Direct links to a page</td><td>No, use the menu</td><td>Yes</td></tr>
           <tr><td>Downloads</td><td>Ask you to confirm first</td><td>Normal</td></tr>
           <tr><td>Práctica images</td><td>Stand-in crops of the hero</td><td>Photos (to be replaced by the client's)</td></tr>
-          <tr><td>Press link lookup</td><td>Limited (no server)</td><td>Full, via <code>/api/preview</code></td></tr>
+          <tr><td>Press link lookup</td><td>The page can't be opened from the preview: paste the article text and Claude writes headline and summary; paste the photo with Ctrl+V</td><td>Automatic on paste, via <code>/api/preview</code> (needs <code>ANTHROPIC_API_KEY</code> for the Spanish headline and summary)</td></tr>
           <tr><td>Drafts</td><td colspan="2">Saved only in the browser that made them, on both</td></tr>
         </tbody>
       </table></div>
@@ -311,13 +342,15 @@ src/content/polls.ts                              ← add SLP_2026_09 to POLLS</
           <tr><td class="n">src/lib/survey-interpreter.ts</td><td>Reads what each column of a raw base means</td></tr>
           <tr><td class="n">src/lib/survey-import.ts</td><td>Turns a file into a poll page and picks the charts</td></tr>
           <tr><td class="n">src/lib/codebook-template.ts</td><td>The «libro para completar»</td></tr>
+          <tr><td class="n">src/lib/docx.ts, questionnaire.ts</td><td>Reads Word questionnaires and pairs them with the base</td></tr>
+          <tr><td class="n">src/lib/stats.ts</td><td>Statistics and number formatting for every explorer</td></tr>
           <tr><td class="n">src/components/charts/charts.tsx</td><td>All poll charts</td></tr>
           <tr><td class="n">src/components/survey-reading.tsx</td><td>«Cómo se entendió el archivo» panel</td></tr>
           <tr><td class="n">src/content/</td><td>Published polls and press notes</td></tr>
           <tr><td class="n">ADMIN-IMPORT.md</td><td>Technical reference for the importer</td></tr>
         </tbody>
       </table></div>
-      <p class="note"><b>Tests:</b> everything passes except one check that needs <code>test/fixtures/municipal_unharm.xlsx</code> (the 98,330-row German elections file). It wasn't in the uploaded zip; add it back or remove that check.</p>
+      <p class="note"><b>Tests:</b> everything passes except one check that needs <code>test/fixtures/municipal_unharm.xlsx</code> (the unharmonized GERDA file, 98,330 rows; the harmonized <code>municipal_harm.xlsx</code> is a different file). It is reported as one failure and the rest of the suite still runs.</p>
     </section>
 
     <section id="checklist">

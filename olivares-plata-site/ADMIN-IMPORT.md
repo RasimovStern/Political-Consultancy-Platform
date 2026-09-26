@@ -131,6 +131,23 @@ Bases usually arrive as the field team saves them, like `BASE_TEL_SLP_SEP2026.xl
 
 **Tests:** `test/import.test.ts` sections 11–13 run on `test/fixtures/prueba-BASE_TEL_SLP_SEP2026.xlsx`, a synthetic base with the same shape and traps as the real one (`node scripts/make-base-cruda.mjs` regenerates it). Real bases stay out of the repository: they contain respondents' phone numbers.
 
+## Word questionnaires (.docx) (src/lib/docx.ts, src/lib/questionnaire.ts)
+Drop the questionnaire with the base (or before, or after). It is the base's codebook.
+- **Reading:** word/document.xml is unzipped in the browser (DecompressionStream, no library). Questions are the paragraphs of the Word list that asks things («¿…?»); the number Word shows is the question number. Options «1. Aprueba 2. Desaprueba» (several per line, tabs or columns), legend codes «(8=Otro; 9=No sabe)», batteries as «a. …» lines or a Word list whose lines have their own answer box, unnumbered option lists (numbered 1, 2, 3…), open questions («ANOTAR»), lettered questions (B. FILTRO, D. SEXO, E–G). Instructions in capitals are removed. The introduction gives the outlet («para el periódico LA CRÓNICA») and the header the method.
+- **Pairing:** question *n* ↔ column group P*n* (a battery or an open+coded pair counts as one); by order when the base doesn't use P-numbers. Lettered questions ↔ the column with that name (or SEXO/FILTRO/EDAD by topic). Consecutive questions with the same wording become careos.
+- **Checks:** battery size vs columns; data codes vs questionnaire codes; a legend code that repeats an option number moves to the next free number; specials the base numbered right after the options (data 1–6 for 3 options + Otro/Ninguno/NS) are renumbered to match. Every change is reported in the «Cuestionario» table.
+- **Effect:** labels and wording override the guesses; sheets typed by staff (Etiquetas, Preguntas) still win over the questionnaire. Sections come from the wording (Agenda pública, Gobierno y evaluación, Preferencia electoral, Imagen de personajes).
+
+## Statistics in every explorer (src/lib/stats.ts)
+- **Series:** first/last, total change (points for % units), CAGR, min/max with column, mean, median, standard deviation, least-squares trend and R², largest rise/fall, coverage, plus a written reading.
+- **Cross-section:** n, mean, median, Q1–Q3, extremes, sum, top-10 share; rank, percentile and ratio to the median for highlighted rows.
+- **Indicator tables** (one country, many indicators, e.g. API_MEX): rows are indicators with unit (from the name), topic (from the World Bank code) and definition (metadata sheet). Views: Indicador and Panorama; no ranking across units.
+- **Elections:** winner and margin, effective number of parties (Laakso–Taagepera), turnout rank among the same election, swing since the previous election, wins per party, median share where the party ran. Turnout 0–1.5 is read as a proportion; union columns (CDU/CSU) hide their parts (CDU, CSU) in results.
+- **«Cómo se entendió el archivo»** (src/components/table-reading.tsx) for data and election files, like the survey reading.
+
+## Spanish headlines for press notes
+Claude answers `{"titular", "resumen"}` (src/lib/summary-prompt.ts): the Spanish headline goes on the card, the outlet's headline stays available («Titular del medio»). Same for pasted text (`POST /api/summarize` returns `title`) and in the claude.ai preview (`sample`). Edited fields are never overwritten.
+
 ## General data tables (World Bank, INEGI, CONAPO…)
 If a file isn't a poll template, the page looks for a data table:
 - the header row, even under metadata lines like «Data Source»

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { handleSummarize } from "../server/summarize-text"
 import { fetchPreview } from "../server/fetch-preview"
-import { cleanSummary, summaryPrompt } from "../src/lib/summary-prompt"
+import { cleanSummary, parseAiAnswer, summaryPrompt } from "../src/lib/summary-prompt"
 
 let ok = 0, bad = 0
 const check = (name: string, cond: unknown, got?: unknown) => { if (cond) ok++; else { bad++; console.log("✗", name, JSON.stringify(got)?.slice(0, 600) ?? "") } }
@@ -10,9 +10,9 @@ const html = readFileSync("test/fixtures/oglobo-atlasintel.html", "utf8")
 const TEXT = [...html.matchAll(/<p class="content-text__container">([\s\S]*?)<\/p>/g)].map(m => m[1].replace(/<[^>]+>/g, "")).join("\n\n")
 const post = (body: unknown, headers: Record<string, string> = {}) => new Request("https://olivaresplata.com.mx/api/summarize", { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) })
 const ES = "AtlasIntel, instituto fundado en Brasil, encabeza el ranking de precisión de Nate Silver tras el menor error medio en la elección de EE. UU. de 2024."
-let claudeCalls = 0, lastBody = ""
+let claudeCalls = 0, lastBody = "", answer = `Resumen: «${ES}»`
 globalThis.fetch = (async (u: string, init?: RequestInit) => {
-  if (u.startsWith("https://api.anthropic.com/")) { claudeCalls++; lastBody = String(init?.body); return new Response(JSON.stringify({ content: [{ type: "text", text: `Resumen: «${ES}»` }] }), { headers: { "content-type": "application/json" } }) }
+  if (u.startsWith("https://api.anthropic.com/")) { claudeCalls++; lastBody = String(init?.body); return new Response(JSON.stringify({ content: [{ type: "text", text: answer }] }), { headers: { "content-type": "application/json" } }) }
   return new Response(html, { headers: { "content-type": "text/html" } })
 }) as typeof fetch
 
@@ -48,5 +48,20 @@ check("guard refused → automatic", g.summaryVia === "automatico" && String(g.s
 delete process.env.ANTHROPIC_API_KEY
 const n = (await fetchPreview(OG, { summary: true })).body as Record<string, unknown>
 check("no key → automatic + aiConfigured false", n.summaryVia === "automatico" && n.aiConfigured === false, n)
+
+// Spanish headline written with the summary (JSON answer)
+const TIT = "AtlasIntel lidera el ranking de precisión de Nate Silver"
+check("prompt asks for a Spanish headline as JSON", /titular/.test(summaryPrompt({ text: "x" })) && /JSON/.test(summaryPrompt({ text: "x" })))
+const pj = parseAiAnswer(`{"titular": "«${TIT}».", "resumen": "${ES}"}`)
+check("JSON answer → headline and summary", pj.title === TIT && pj.summary === ES, pj)
+check("JSON inside extra text still read", parseAiAnswer(`Aquí está:\n{"titular":"${TIT}","resumen":"${ES}"}`).title === TIT)
+check("plain answer → summary only", parseAiAnswer(`Resumen: «${ES}»`).title === null && parseAiAnswer(`Resumen: «${ES}»`).summary === ES)
+process.env.ANTHROPIC_API_KEY = "k"; answer = JSON.stringify({ titular: TIT, resumen: ES })
+const t = (await fetchPreview(OG + "?v=2", { summary: true })).body as Record<string, unknown>
+check("link → Spanish headline next to the original", t.aiTitle === TIT && /Brasileira AtlasIntel/.test(String(t.title)) && t.summary === ES && typeof t.image === "string", t)
+r = await handleSummarize(post({ text: TEXT }, { "x-forwarded-for": "7.7.7.7" }))
+const pt = await r.json()
+check("pasted text → headline too", pt.title === TIT && pt.summary === ES, pt)
+delete process.env.ANTHROPIC_API_KEY
 
 console.log(`${ok} passed, ${bad} failed`); if (bad) process.exit(1)
