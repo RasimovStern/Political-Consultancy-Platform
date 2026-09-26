@@ -1,0 +1,104 @@
+@import "tailwindcss";
+
+@theme {
+  /* Sharp system (critique 2026-09-26): press-room corners, not app-template pills. */
+  --radius-xs: 2px; --radius-sm: 2px; --radius-md: 2px; --radius-lg: 2px; --radius-xl: 2px; --radius-2xl: 2px; --radius-3xl: 2px;
+  --breakpoint-xs: 30rem;
+
+  /* shadcn token names, mapped to the Olivares Plata palette (used by navigation-menu-1). */
+  --color-background: #F3F4F8;
+  --color-popover: #FFFFFF;
+  --color-border: rgba(14,20,51,.14);
+  --color-accent: #ECEFF6;
+  --color-accent-foreground: #0E1433;
+  --color-muted: #ECEFF6;
+  --color-muted-foreground: #545C7A;
+  --color-ring: #2E3A9C;
+
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --color-night: #060A26;   /* hero ground, nav, footer */
+  --color-navy: #2E3A9C;    /* logo ring, primary */
+  --color-gold: #F2CF3A;    /* the one highlight: fills only, never text on light */
+  --color-signal: #EE9336;  /* rare data accent from the hero image */
+  --color-sky: #8EC5EA;     /* labels on dark */
+  --color-cream: #EEF1F6;
+  --color-ground: #F3F4F8;
+  --color-surface: #FFFFFF;
+  --color-ink: #0E1433;
+  --color-ink-soft: #545C7A;
+  --color-line: rgba(14,20,51,.12);
+  --color-line-strong: rgba(14,20,51,.24);
+
+  /* Party identity colours: fixed by convention, used only for party/candidate questions. */
+  --color-pan: #1D4E9E;
+  --color-pri: #D9272E;
+  --color-pvem: #3FA535;
+  --color-pt: #E9B600;
+  --color-mc: #E8620E;
+  --color-morena: #7A1E2E;
+  --color-otro: #9AA0A6;
+  --color-nosabe: #C4C8D0;
+  --color-ninguno: #6B7180;
+}
+
+/* One committed look (SHAPE.md): light body, navy frame. No theme flip. */
+:root { color-scheme: light; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--color-ground); color: var(--color-ink); font-family: var(--font-sans); }
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; border-radius: 2px; }
+@keyframes grow { from { transform: scaleX(.06) } to { transform: scaleX(1) } }
+@keyframes rise { from { transform: scaleY(.06) } to { transform: scaleY(1) } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- parallax-scrolling (Osmo) ----------
+   The component ships without CSS; these rules recreate the Osmo layout.
+   --parallax-bg is the colour the header fades into and the content sits on. */
+@layer components {
+  .parallax { --parallax-bg: #000; position: relative; width: 100%; overflow: hidden; background: var(--parallax-bg); color: #fff; }
+  .parallax__header { position: relative; z-index: 2; display: flex; min-height: 100svh; align-items: center; justify-content: center; padding: 10em 1em; }
+  .parallax__visuals { position: absolute; inset: 0 0 auto 0; width: 100%; height: 120%; }
+  .parallax__layers { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+  .parallax__layer-img { position: absolute; top: -17.5%; left: 0; width: 100%; max-width: none; height: 117.5%; object-fit: cover; pointer-events: none; will-change: transform; }
+  .parallax__layer-title { position: absolute; inset: 0 0 auto 0; display: flex; height: 100svh; align-items: center; justify-content: center; will-change: transform; }
+  .parallax__title { position: relative; margin: 0 .075em .1em 0; text-align: center; font-size: 11vw; font-weight: 800; line-height: 1; letter-spacing: -.03em; pointer-events: auto; }
+  .parallax__black-line-overflow { position: absolute; bottom: -1px; left: 0; z-index: 20; width: 100%; height: 2px; background: var(--parallax-bg); }
+  .parallax__fade { position: absolute; bottom: 0; left: 0; z-index: 30; width: 100%; height: 20%; background: linear-gradient(to bottom, transparent, var(--parallax-bg)); }
+  .parallax__content { position: relative; display: flex; min-height: 100svh; align-items: center; justify-content: center; padding: 10em 1em; }
+  .osmo-icon-svg { position: relative; width: 8em; }
+  .osmo-credits { position: fixed; bottom: 0; left: 0; z-index: 40; width: 100%; padding: 1.5em; text-align: center; }
+  .osmo-credits__p { margin: 0; color: rgba(255,255,255,.5); font-size: .875rem; }
+  .osmo-credits__p-a { color: #fff; }
+}
+
+/* ---------- navigation motion ---------- */
+@layer components {
+  /* Bar slides in on first load; top-level items follow in a short stagger. */
+  .nav-enter { animation: nav-in .5s cubic-bezier(.22,1,.36,1) backwards; }  /* "backwards": no transform left on the bar afterwards, so the fixed phone sheet inside it sizes to the viewport */
+  .nav-enter [data-slot="navigation-menu-item"] { animation: nav-item-in .45s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
+
+  /* Underline grows from the left on hover; the current section keeps a gold bar. */
+  .nav-link { position: relative; }
+  .nav-link::after { content: ""; position: absolute; left: .625rem; right: .625rem; bottom: 4px; height: 2px;
+    background: rgba(238,241,246,.55); transform: scaleX(0); transform-origin: left; transition: transform .25s cubic-bezier(.22,1,.36,1); }
+  @media (min-width: 64rem) { .nav-link::after { left: .875rem; right: .875rem; } }
+  .nav-link:hover::after, .nav-link[data-popup-open]::after { transform: scaleX(1); }
+  .nav-link.is-active::after { background: var(--color-gold); transform: scaleX(1); }
+
+  /* Panel contents rise in one after another when a menu opens. */
+  .nav-panel > *, .nav-panel li { animation: panel-in .38s cubic-bezier(.22,1,.36,1) both; }
+  .nav-panel > :nth-child(2), .nav-panel li:nth-child(2) { animation-delay: 40ms; }
+  .nav-panel li:nth-child(3) { animation-delay: 80ms; }
+  .nav-panel li:nth-child(4) { animation-delay: 120ms; }
+  .nav-panel li:nth-child(5) { animation-delay: 160ms; }
+  .nav-panel li:nth-child(n+6) { animation-delay: 200ms; }
+
+  /* Phone sheet */
+  .sheet-enter { animation: sheet-in .32s cubic-bezier(.22,1,.36,1) both; }
+  .sheet-group { animation: panel-in .4s cubic-bezier(.22,1,.36,1) both; }
+  .sheet-group:nth-child(2) { animation-delay: 50ms; } .sheet-group:nth-child(3) { animation-delay: 100ms; } .sheet-group:nth-child(4) { animation-delay: 150ms; } .sheet-group:nth-child(5) { animation-delay: 200ms; }
+}
+@keyframes nav-in { from { transform: translateY(-100%); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes nav-item-in { from { transform: translateY(-8px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes panel-in { from { transform: translateY(6px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes sheet-in { from { clip-path: inset(0 0 100% 0) } to { clip-path: inset(0 0 0 0) } }
