@@ -53,7 +53,7 @@ export async function fetchPreview(target: string, opts: { summary?: boolean; ai
     meta.aiConfigured = aiEnabled()
     const ai = aiEnabled() && opts.ai !== false && art.words >= 60 ? await summarizeWithClaude({ title: meta.title, outlet: meta.outlet, lang: meta.lang, text: art.paragraphs.join("\n\n") }) : null
     const auto = ai ? null : summarize(art.paragraphs, { avoid: [meta.title ?? "", meta.description ?? ""] })
-    if (ai) { meta.summary = ai; meta.summaryVia = "ia" }
+    if (ai) { meta.summary = ai.summary; meta.summaryVia = "ia"; if (ai.title) meta.aiTitle = ai.title }
     else if (auto && art.words >= 60) { meta.summary = auto; meta.summaryVia = "automatico" }
     return { status: 200, body: meta }
   } catch (e) {

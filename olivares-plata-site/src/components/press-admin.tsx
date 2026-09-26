@@ -22,7 +22,7 @@ const FORM_KEY = "op:medios:formulario:v1"
 
 type Field = "title" | "description" | "image" | "outlet" | "country" | "published" | "author" | "kind"
 type SummarySource = "ia" | "ia-texto" | "automatico" | "texto"
-type Options = { summary?: string; summaryVia?: SummarySource; teaser?: string; words?: number; aiConfigured?: boolean }
+type Options = { summary?: string; summaryVia?: SummarySource; teaser?: string; words?: number; aiConfigured?: boolean; aiTitle?: string; originalTitle?: string }
 type FormState = { url: string; item: PressItem | null; auto: Partial<PressItem>; edited: Field[]; options: Options; via: PreviewVia | null; warn: string }
 const BLANK: FormState = { url: "", item: null, auto: {}, edited: [], options: {}, via: null, warn: "" }
 const FIELDS: Field[] = ["title", "description", "image", "outlet", "country", "published", "author", "kind"]
@@ -103,15 +103,17 @@ export function PressAdmin() {
     const r = await previewLink(clean, { fresh })
     if (my !== seq.current) return                                          // a newer link was pasted meanwhile
     setBusy(false); setVia(r.via); setWarn(r.error ?? "")
-    const { summary, summaryVia, words, description: teaser, guessed: _g, aiConfigured, ...meta } = r.meta // eslint-disable-line @typescript-eslint/no-unused-vars
+    const { summary, summaryVia, words, description: teaser, guessed: _g, aiConfigured, aiTitle, ...meta } = r.meta // eslint-disable-line @typescript-eslint/no-unused-vars
     const { item, edited, options, saved } = live.current
     const sameArticle = !!item && (source.current === clean || item.url === clean)   // judged by the link the admin gave
     source.current = clean
     const keep = sameArticle ? new Set(edited) : new Set<Field>()            // a different article starts clean
     if (sameArticle && r.meta.guessed) keep.add("title")                    // a guess from the link never replaces a real headline
     if (!sameArticle) { setEdited(keep); setPasted("") }
-    const next: Partial<PressItem> = { ...meta, title: meta.title ?? "", description: summary ?? teaser, kind: meta.kind ?? "articulo", country: meta.country ?? "MX" }
-    setOptions(sameArticle && /texto/.test(options.summaryVia ?? "") && summaryVia !== "ia" ? { ...options, teaser, aiConfigured } : { summary, summaryVia, teaser, words, aiConfigured })
+    // Claude's Spanish headline goes on the card; the outlet's own headline stays one click away.
+    const next: Partial<PressItem> = { ...meta, title: aiTitle ?? meta.title ?? "", description: summary ?? teaser, kind: meta.kind ?? "articulo", country: meta.country ?? "MX" }
+    const titles = aiTitle ? { aiTitle, originalTitle: meta.title } : {}
+    setOptions(sameArticle && /texto/.test(options.summaryVia ?? "") && summaryVia !== "ia" ? { ...options, teaser, aiConfigured } : { summary, summaryVia, teaser, words, aiConfigured, ...titles })
     if (!sameArticle) setAiNote("")
     setAuto(next)
     const existing = saved.find(s => s.url === r.meta.url)
@@ -143,13 +145,14 @@ export function PressAdmin() {
     if (!item || text.trim().length < 200) { setAiBusy(false); return }
     const r = fromPastedText(text, [item.title, options.teaser ?? ""])
     const headline = via === "dominio" && r.headline ? fixTitle(r.headline, { lang: item.lang, context: [text] }) : undefined
-    const put = (summary: string, summaryVia: SummarySource) => {
-      setOptions(o => ({ ...o, summary, summaryVia, words: r.words }))
-      setAuto(a => ({ ...a, description: summary, ...(headline ? { title: headline } : {}) }))
+    const put = (summary: string, summaryVia: SummarySource, aiTitle?: string | null) => {
+      const title = aiTitle ?? headline
+      setOptions(o => ({ ...o, summary, summaryVia, words: r.words, ...(aiTitle ? { aiTitle, originalTitle: o.originalTitle ?? headline ?? item.title } : {}) }))
+      setAuto(a => ({ ...a, description: summary, ...(title ? { title } : {}) }))
       setItem(i => i && {
         ...i,
         ...(!live.current.edited.has("description") ? { description: summary } : {}),
-        ...(headline && !live.current.edited.has("title") ? { title: headline } : {}),
+        ...(title && !live.current.edited.has("title") ? { title } : {}),
       })
     }
     if (r.summary) put(r.summary, "texto")
@@ -161,7 +164,7 @@ export function PressAdmin() {
       if (my !== aiSeq.current) return
       setAiBusy(false)
       if ("reason" in ai) setAiNote(`${ai.reason} Se usa el resumen automático.`)
-      else put(ai.summary, "ia-texto")
+      else put(ai.summary, "ia-texto", ai.title)
     }, 900)
   }
   // An image pasted anywhere in the form (screenshot or "Copy image") becomes the thumbnail.
@@ -239,6 +242,7 @@ export function PressAdmin() {
           {warn ? <TriangleAlert size={16} className="mt-0.5 flex-none text-[#A2461A]" /> : <Check size={16} className="mt-0.5 flex-none text-[#1B6B3A]" />}
           <span>{warn || (via && VIA[via])}
             {!warn && via === "sitio" && !options.summary && " · la página no dejó leer el texto completo; se usa la descripción del medio"}
+            {!warn && options.aiTitle && " · titular y resumen escritos en español por Claude"}
             {!warn && edited.size > 0 && ` · se conservaron sus cambios (${edited.size} ${edited.size === 1 ? "campo" : "campos"})`}</span>
         </p>
       )}
@@ -249,7 +253,7 @@ export function PressAdmin() {
           <ol className="m-0 grid gap-2 pl-5 text-sm md:grid-cols-3 md:gap-4">
             <li><a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-navy">Abra la nota <ExternalLink size={13} /></a> en otra pestaña.</li>
             <li>Seleccione todo y copie: <b>Ctrl+A</b>, <b>Ctrl+C</b> (Mac: <b>⌘A</b>, <b>⌘C</b>).</li>
-            <li>Pegue aquí. Claude escribe el resumen en español y lo pone en «Resumen».</li>
+            <li>Pegue aquí. Claude escribe el titular y el resumen en español y los pone abajo.</li>
           </ol>
           {pasteBox(true)}
           <p className="m-0 flex items-center gap-1.5 text-[13px]">
@@ -277,7 +281,13 @@ export function PressAdmin() {
                   <button type="button" title="Mayúscula inicial, nombres propios, siglas y acentos"
                     onClick={() => set("title", fixTitle(item.title, { guessed: true, lang: item.lang ?? (item.country === "BR" ? "pt" : "es"), context: [item.description ?? "", pasted] }))}
                     className="cursor-pointer border-0 bg-transparent p-0 text-xs font-normal text-navy">Aa Corregir mayúsculas</button></span></span>
+              {options.aiTitle && options.originalTitle && options.aiTitle !== options.originalTitle && (
+                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Origen del titular">
+                  <button type="button" role="radio" aria-checked={item.title === options.aiTitle} onClick={() => set("title", options.aiTitle!)} className={chip(item.title === options.aiTitle)}><Sparkles size={13} />Titular en español (IA)</button>
+                  <button type="button" role="radio" aria-checked={item.title === options.originalTitle} onClick={() => set("title", options.originalTitle!)} className={chip(item.title === options.originalTitle)}>Titular del medio</button>
+                </div>)}
               <textarea id="press-title" rows={2} required value={item.title} onChange={e => set("title", e.target.value)} className={field} />
+              {options.aiTitle && item.title === options.aiTitle && <span className="text-xs font-normal text-ink-soft">Redactado por Claude en español a partir de la nota. Original: «{options.originalTitle}».</span>}
             </div>
 
             <div className="grid gap-1.5 text-sm font-medium">

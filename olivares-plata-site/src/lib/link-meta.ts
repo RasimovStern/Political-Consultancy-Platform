@@ -21,6 +21,7 @@ export type LinkMeta = {
   kind?: "articulo" | "entrevista"
   summary?: string                      // generated from the article body
   summaryVia?: "ia" | "automatico"     // Claude, or extractive (key sentences)
+  aiTitle?: string                      // headline rewritten in Spanish by Claude (the original stays in `title`)
   words?: number                        // length of the article body that was read
   guessed?: boolean                     // title/date deduced from the URL only
   aiConfigured?: boolean                // the server has an Anthropic key

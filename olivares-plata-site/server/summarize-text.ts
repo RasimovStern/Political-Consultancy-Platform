@@ -18,6 +18,6 @@ export async function handleSummarize(req: Request): Promise<Response> {
   const s = (v: unknown, n: number) => typeof v === "string" ? v.slice(0, n) : undefined
   const text = s(b.text, MAX_TEXT * 2)
   if (!text || text.trim().length < 200) return reply(400, { error: "Pegue al menos un párrafo de la nota." })
-  const summary = await summarizeWithClaude({ text, title: s(b.title, 300), outlet: s(b.outlet, 100), lang: s(b.lang, 10) })
-  return summary ? reply(200, { summary, summaryVia: "ia" }) : reply(502, { error: "Claude no respondió. Se usa el resumen automático.", aiConfigured: true })
+  const ai = await summarizeWithClaude({ text, title: s(b.title, 300), outlet: s(b.outlet, 100), lang: s(b.lang, 10) })
+  return ai ? reply(200, { summary: ai.summary, title: ai.title, summaryVia: "ia" }) : reply(502, { error: "Claude no respondió. Se usa el resumen automático.", aiConfigured: true })
 }
