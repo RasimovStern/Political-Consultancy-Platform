@@ -82,13 +82,13 @@ export function parseQuestionnaire(paras: DocxParagraph[], fileName = ""): Quest
     // special codes continue after the last option.
     const taken = new Set(listed().map(o => o.code))
     const legend = u.options.filter(o => o.legend)
-    const clash = legend.filter(o => taken.has(o.code))
-    if (clash.length) {
-      // Only the colliding codes move, to the next free numbers after the options (99 = NS/NC stays 99).
-      const used = new Set([...taken, ...legend.filter(o => !clash.includes(o)).map(o => o.code)])
-      let next = Math.max(...[...taken].map(Number)) + 1
-      for (const o of clash) { while (used.has(String(next))) next++; o.code = String(next); used.add(o.code) }
-      u.notes.push(`códigos especiales repetían números de opción; se tomaron como ${clash.map(o => `${o.code}=${o.label}`).join(", ")}`)
+    // A legend that starts on an option number («5=Otro; 6=Ninguno; 7=NS/NC» after 5 candidates) is a typo:
+    // the whole block of low special codes moves to follow the options (6, 7, 8). 98/99-style codes stay.
+    const low = legend.filter(o => +o.code < 88)
+    if (low.some(o => taken.has(o.code))) {
+      const shift = Math.max(...[...taken].map(Number)) + 1 - Math.min(...low.map(o => +o.code))
+      for (const o of low) o.code = String(+o.code + shift)
+      u.notes.push(`códigos especiales repetían números de opción; se tomaron como ${low.map(o => `${o.code}=${o.label}`).join(", ")}`)
     }
     units.push(u); cur = null; plain = []
   }

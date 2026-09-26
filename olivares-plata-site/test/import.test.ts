@@ -268,6 +268,11 @@ console.log("\n14) Cuestionario Word (.docx) como libro de códigos")
   ok(unit("4")?.items.join() === "El gobernador,Los diputados locales,La policía estatal" && unit("4")?.options.length === 3, "battery from «a. …» lines + legend codes")
   ok(unit("6")?.items.length === 4 && unit("6")?.options[0].label === "Positiva", "battery listed with Word numbering and answer boxes")
   ok(unit("5")?.options.find(o => o.label === "Otro")?.code === "5" && unit("5")?.options.find(o => o.label === "NS/NC")?.code === "99", "legend «4=Otro» that repeats option 4 → 5; 99 stays 99")
+  const careo = parseQuestionnaire([
+    { text: "¿Por quién votaría? (5=Otro; 6=Ninguno; 7=NS/NC)", list: { id: "1", level: 0, n: 1 } },
+    { text: "1. Ana, PAN" }, { text: "2. Luis, PT" }, { text: "3. Rosa, MC" }, { text: "4. Juan, Partido Verde" }, { text: "5. Pedro, Morena\tI___I" },
+  ]).units[0]
+  ok(careo.options.map(o => `${o.code}=${o.label.split(",")[0]}`).join() === "1=Ana,2=Luis,3=Rosa,4=Juan,5=Pedro,6=Otro,7=Ninguno,8=NS/NC", `legend block starting on an option moves as a block (got ${careo.options.map(o => o.code + "=" + o.label.split(",")[0]).join()})`)
   ok(unit("D")?.options.map(o => o.label).join() === "Masculino,Femenino" && unit("D")?.text === "Sexo", "«1) Masculino 2) Femenino» under D. SEXO")
   ok(unit("B")?.options[0].label === "Sí tiene" && !unit("B")?.text.startsWith("FILTRO"), "instructions (>>> CONTINUAR, FILTRO) stripped")
   ok(unit("E")?.options.length === 6 && unit("E")?.options[3].label === "Preparatoria", "two options per line in columns")
