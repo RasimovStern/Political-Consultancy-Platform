@@ -10,14 +10,15 @@
  *     percentages are computed here. Optional "Preguntas" sheet says which columns to chart.
  * Both need a "Ficha" sheet (Campo | Valor).
  */
-import type { Block, PartyKey, Poll, Row, Section, Topic } from "@/content/types"
+import { PARTIES, type Block, type PartyKey, type Poll, type Row, type Section, type Topic } from "@/content/types"
 import { date } from "@/lib/format"
-import { findMicrodataSheet, interpret, readCodebook, readQuestionPlan, type Code, type ColumnReading, type Reading } from "@/lib/survey-interpreter"
+import { matchQuestionnaire, type Questionnaire, type QuestionnaireMatch } from "@/lib/questionnaire"
+import { fileNameHints, findMicrodataSheet, interpret, readCodebook, readQuestionPlan, type Code, type ColumnReading, type Reading } from "@/lib/survey-interpreter"
 
 export type Cell = string | number | boolean | Date | null | undefined
 export type SheetIn = { sheet: string; data: Cell[][] }
 export type Issue = { level: "error" | "warning"; where: string; message: string }
-export type ImportResult = { poll: Poll | null; issues: Issue[]; stats: { questions: number; sections: number; format: "resultados" | "datos" | null; respondents?: number }; reading?: Reading }
+export type ImportResult = { poll: Poll | null; issues: Issue[]; stats: { questions: number; sections: number; format: "resultados" | "datos" | null; respondents?: number }; reading?: Reading; match?: QuestionnaireMatch }
 
 /* ---------------- helpers ---------------- */
 
@@ -53,6 +54,7 @@ function toISODate(v: Cell): string | null {
 const PARTY_ALIASES: Record<PartyKey, string[]> = {
   pan: ["pan", "accion nacional", "partido accion nacional"],
   pri: ["pri", "revolucionario institucional", "partido revolucionario institucional"],
+  prd: ["prd", "partido de la revolucion democratica", "revolucion democratica"],
   pvem: ["pvem", "verde", "partido verde", "partido verde ecologista de mexico"],
   pt: ["pt", "partido del trabajo"],
   mc: ["mc", "movimiento ciudadano"],
@@ -60,15 +62,18 @@ const PARTY_ALIASES: Record<PartyKey, string[]> = {
   otro: ["otro", "otros", "otro partido"],
   nosabe: ["no sabe", "ns", "ns/nc", "no sabe/no contesto", "no contesto", "nsnc"],
   ninguno: ["ninguno", "ninguna", "nadie"],
+  nulo: ["nulo", "voto nulo", "anulado", "anularia"],
 }
 export function partyOf(v: unknown): PartyKey | undefined {
   const n = norm(v); if (!n) return undefined
-  return (Object.keys(PARTY_ALIASES) as PartyKey[]).find(k => PARTY_ALIASES[k].includes(n))
+  const keys = Object.keys(PARTY_ALIASES) as PartyKey[]
+  // Exact name first; then a label that starts with one («Ninguno, no votaría», «No sabe / No contesta»).
+  return keys.find(k => PARTY_ALIASES[k].includes(n)) ?? keys.find(k => PARTY_ALIASES[k].some(a => a.length >= 4 && n.startsWith(a) && /^[^a-z0-9]/.test(n.slice(a.length))))
 }
-const REAL_PARTIES: PartyKey[] = ["pan", "pri", "pvem", "pt", "mc", "morena"]   // ballot order
+const REAL_PARTIES: PartyKey[] = ["pan", "pri", "prd", "pvem", "pt", "mc", "morena"]   // ballot order
 const ballot = (p?: PartyKey) => (p && REAL_PARTIES.includes(p) ? REAL_PARTIES.indexOf(p) : 99)
-const isNeutralLabel = (l: string) => ["nosabe", "ninguno", "otro"].includes(partyOf(l) ?? "")
-const tailRank = (l: string) => ({ otro: 1, ninguno: 2, nosabe: 3 } as Record<string, number>)[partyOf(l) ?? ""] ?? 0
+const isNeutralLabel = (l: string) => ["nosabe", "ninguno", "otro", "nulo"].includes(partyOf(l) ?? "")
+const tailRank = (l: string) => ({ otro: 1, nulo: 2, ninguno: 3, nosabe: 4 } as Record<string, number>)[partyOf(l) ?? ""] ?? 0
 
 const slugify = (s: string) => norm(s).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"]
@@ -165,6 +170,14 @@ function readResultados(sheet: SheetIn, issues: Issue[]): RawQ[] {
  */
 
 type Tally = { key: string; label: string; value: number; missing?: boolean; party?: PartyKey }
+const POSITIVE = /^(positiv|aprueb|buen|mejor|de acuerdo|a favor|si\b|muy buena|buena)/
+const NEGATIVE = /^(negativ|desaprueb|mal|peor|en desacuerdo|en contra|no\b|muy mala|mala)/
+/** «Verónica Rodríguez Hernández, PAN-PRI» → name + first party of the coalition. */
+function candidate(label: string): { name: string; party?: PartyKey } {
+  const m = label.match(/^(.+?),\s*([^,]+)$/)
+  if (m) { const p = partyOf(m[2].split(/\s*[-–/]\s*/)[0]); if (p) return { name: m[1].trim(), party: p } }
+  return { name: label, party: partyOf(label) }
+}
 const SCALE_WORDS = /^(muy|algo|poco|nada|mucho|bastante|totalmente|de acuerdo|en desacuerdo|ni |mejor|peor|igual|bien|mal|buena|mala|regular|aprueba|desaprueba|siempre|casi|nunca|a veces|excelente|pesima)/
 
 function weighted(rows: Cell[][], col: number, wIdx: number, codes: Code[], labelOf: (c: Code) => string): Tally[] {
@@ -182,11 +195,19 @@ function weighted(rows: Cell[][], col: number, wIdx: number, codes: Code[], labe
   })
 }
 
-function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: Issue[]): { blocks: { section: string; block: Block }[]; respondents: number; reading: Reading } {
-  const codebook = readCodebook(findSheet(sheets, "Etiquetas", "Codebook", "Catálogo", "Catalogo", "Códigos", "Codigos", "Libro de códigos"))
-  const planSheet = findSheet(sheets, "Preguntas")
-  const plan = readQuestionPlan(planSheet)
+function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: Issue[], questionnaire?: Questionnaire): { blocks: { section: string; block: Block }[]; respondents: number; reading: Reading; match?: QuestionnaireMatch } {
+  const sheetBook = readCodebook(findSheet(sheets, "Etiquetas", "Codebook", "Catálogo", "Catalogo", "Códigos", "Codigos", "Libro de códigos"))
+  const sheetPlan = readQuestionPlan(findSheet(sheets, "Preguntas"))
+  // A questionnaire (.docx) supplies wording, labels and sections; sheets typed by staff win over it.
+  let codebook = sheetBook, plan = sheetPlan, match: QuestionnaireMatch | undefined, repaired = 0
+  if (questionnaire) {
+    const pre = interpret(sheet, { fileName })
+    repaired = pre.repairedText
+    match = matchQuestionnaire(questionnaire, pre)
+    codebook = new Map([...match.codebook, ...sheetBook]); plan = new Map([...match.plan, ...sheetPlan])
+  }
   const reading = interpret(sheet, { fileName, codebook, plan })
+  if (repaired) reading.repairedText = repaired
   const rows = sheet.data.slice(1).filter(r => !isBlankRow(r))
   const cols = reading.columns
   const wIdx = cols.find(c => c.role === "weight")?.index ?? -1
@@ -214,6 +235,17 @@ function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: 
         .sort((a, b) => Number(!!a.missing) - Number(!!b.missing) || (+a.code - +b.code || a.code.localeCompare(b.code)))
       const tallies = items.map(x => weighted(rows, x.index, wIdx, codes, labelOf))
       const stem = plan.get(norm(c.battery!))?.question
+      const reg = codes.map((k, i) => ({ k, i, label: tallies[0][i].label })).filter(x => !x.k.missing)
+      const pos = reg.find(x => POSITIVE.test(norm(x.label))), neg = reg.find(x => NEGATIVE.test(norm(x.label)))
+      if (reg.length === 2 && pos && neg) {
+        // Positive / negative with No sabe: the diverging chart, sorted by balance (like «opinión de personajes»).
+        out.push({ section, block: {
+          kind: "balance", id: slugify(c.battery!), question: stem || `Batería ${c.battery}`, posLabel: pos.label, negLabel: neg.label,
+          rows: items.map((x, j) => ({ name: x.question || x.name, pos: tallies[j][pos.i].value, neg: tallies[j][neg.i].value,
+            nsnc: Math.round(tallies[j].filter((_, i) => i !== pos.i && i !== neg.i).reduce((a, t) => a + t.value, 0) * 10) / 10 })),
+        } })
+        continue
+      }
       out.push({ section, block: {
         kind: "stack", id: slugify(c.battery!), question: stem || `Batería ${c.battery} · ${items.length} reactivos (${items[0].name}–${items[items.length - 1].name.slice(c.battery!.length)})`,
         pending: !stem && items.every(x => !x.question),
@@ -231,9 +263,21 @@ function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: 
     const forced = c.type ? TYPE_ALIASES[c.type] : undefined
     const tail = (a: Tally, b: Tally) => Number(!!a.missing) - Number(!!b.missing)
 
+    if (c.type === "careos" && plan.get(norm(c.name))?.group) {
+      // Head-to-head scenarios asked with the same wording: one chart, one panel per scenario, shared scale.
+      const group = plan.get(norm(c.name))!.group
+      const members = cols.filter(x => x.role === "question" && plan.get(norm(x.name))?.group === group)
+      members.forEach(x => seen.add(x.name))
+      const panels = members.map((x, i) => ({
+        title: `Careo ${i + 1}`,
+        rows: weighted(rows, x.index, wIdx, x.codes!, labelOf).map(t => { const { name, party } = candidate(t.label); return { label: name, value: t.value, party: t.missing ? party ?? "nosabe" : party } }),
+      }))
+      out.push({ section, block: { kind: "careos", id, question: titleOf(c), panels } })
+      continue
+    }
     if (forced === "party-bars" || forced === "party-hbars" || forced === "careos" || forced === "balance" || (!forced && labelled && parties >= 2)) {
       // Labelled party answers: reuse the aggregated-results path (ballot order, party colours).
-      const opts: RawOpt[] = t.map(x => ({ label: x.missing && !x.party ? "No sabe" : x.label, value: x.value, party: x.missing && !x.party ? "nosabe" : x.party, panel: "", line: 0 }))
+      const opts: RawOpt[] = t.map(x => ({ label: x.missing && !x.party ? "No sabe" : x.party && REAL_PARTIES.includes(x.party) ? PARTIES[x.party].short : x.label, value: x.value, party: x.missing && !x.party ? "nosabe" : x.party, panel: "", line: 0 }))
         .sort((a, b) => tailRank(a.label) - tailRank(b.label) || ballot(a.party) - ballot(b.party) || (b.value ?? 0) - (a.value ?? 0))
       const b = buildBlock({ id, section, question: titleOf(c), type: c.type ?? "", opts, firstLine: 0 }, issues)
       if (b) out.push({ section, block: b })
@@ -248,7 +292,9 @@ function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: 
     }
     const scale = labelled && regular.filter(x => SCALE_WORDS.test(norm(x.label))).length >= Math.ceil(regular.length / 2)
     const byValue = forced === "rank" || c.type === "abierta" || c.role === "coded-open" || (labelled && !scale && c.type !== "escala")
-    const ordered = byValue ? [...t].sort((a, b) => tail(a, b) || b.value - a.value) : [...t].sort(tail)
+    // Otro / Ninguno / Nulo are answers but not contenders: grey and after the real options, as the press prints them.
+    t.forEach(x => { if (!x.missing && labelled && isNeutralLabel(x.label)) x.missing = true })
+    const ordered = byValue ? [...t].sort((a, b) => tail(a, b) || tailRank(a.label) - tailRank(b.label) || b.value - a.value) : [...t].sort(tail)
     let quotes: string[] | undefined
     if (c.role === "coded-open" && c.pairedWith) {
       // One quote per leading category, so the examples show the range of answers, not four ways to say «inseguridad».
@@ -299,7 +345,7 @@ function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: 
     }
   }
   if (panels.length) out.push({ section: "Perfil de la muestra", block: { kind: "profile", id: "perfil", question: `Perfil de la muestra${wIdx >= 0 ? " (ponderado)" : ""}`, panels } })
-  return { blocks: out, respondents: rows.length, reading }
+  return { blocks: out, respondents: rows.length, reading, match }
 }
 
 /** «SAN LUIS POTOSI» → «San Luis Potosi» (accents are not guessed). */
@@ -392,24 +438,31 @@ export function looksLikePoll(sheets: SheetIn[]) {
  * `overrides`: Ficha fields typed in the admin form (used for CSV, or files without a Ficha sheet).
  * `fileName`: raw bases often carry the method, state and month in their name (BASE_TEL_SLP_SEP2026).
  */
-export function importSurvey(sheets: SheetIn[], overrides: Record<string, string> = {}, fileName = ""): ImportResult {
+export function importSurvey(sheets: SheetIn[], overrides: Record<string, string> = {}, fileName = "", questionnaire?: Questionnaire): ImportResult {
   const issues: Issue[] = []
   const res = findSheet(sheets, "Resultados") ?? sheets.find(s => s.data.slice(0, 15).some(r => r.some(c => norm(c) === "pregunta") && r.some(c => ["opcion", "respuesta"].includes(norm(c)))))
   const datos = res ? undefined : findSheet(sheets, "Datos", "Microdatos", "Base") ?? findMicrodataSheet(sheets)
   const ficha = readFicha(findSheet(sheets, "Ficha", "Ficha técnica"), issues, overrides, !!datos)
 
   let qs: RawQ[] = []; let format: ImportResult["stats"]["format"] = null; let respondents: number | undefined
-  let direct: { section: string; block: Block }[] = []; let reading: Reading | undefined
+  let direct: { section: string; block: Block }[] = []; let reading: Reading | undefined; let match: QuestionnaireMatch | undefined
   if (res) { qs = readResultados(res, issues); format = "resultados" }
   else if (datos) {
-    const d = readDatos(datos, sheets, fileName, issues)
-    direct = d.blocks; respondents = d.respondents; reading = d.reading; format = "datos"
+    const d = readDatos(datos, sheets, fileName, issues, questionnaire)
+    direct = d.blocks; respondents = d.respondents; reading = d.reading; format = "datos"; match = d.match
+    if (match) {
+      const warn = match.rows.filter(r => r.status !== "ok")
+      issues.push({ level: "warning", where: "Cuestionario", message: `«${questionnaire!.fileName || questionnaire!.title}»: ${match.matched} de ${match.total} preguntas emparejadas con la base${warn.length ? `; ${warn.length} con avisos: ${warn.map(r => r.columns.join("/") || r.unit).join(", ")}` : ""}.` })
+    }
     // Fill ficha fields the file itself answers (row count, fieldwork dates, file-name hints); never overwrite typed ones.
     const inferred: string[] = []
     const put = (k: string, v: string | undefined, from: string) => { if (v && get(ficha, k) == null) { ficha.set(norm(k), v); inferred.push(`${k}: ${v} — ${from}`) } }
     const hint = (f: string) => reading!.hints.find(h => h.field === f)
-    put("Estado", hint("Estado")?.value, hint("Estado")?.from ?? "")
-    put("Método", hint("Método")?.value, hint("Método")?.from ?? "")
+    const qHints = questionnaire ? fileNameHints(questionnaire.title) : []
+    const qh = (f: string) => qHints.find(h => h.field === f)?.value
+    put("Estado", hint("Estado")?.value ?? qh("Estado"), hint("Estado")?.from ?? "título del cuestionario")
+    if (questionnaire?.outlet) put("Fuente", questionnaire.outlet, "introducción del cuestionario")
+    put("Método", hint("Método")?.value ?? questionnaire?.method, hint("Método")?.from ?? "encabezado del cuestionario")
     put("Tamaño de muestra", String(respondents), "filas del archivo")
     put("Fecha de levantamiento", hint("Fecha de levantamiento")?.value, hint("Fecha de levantamiento")?.from ?? "")
     const month = hint("Mes")?.value
@@ -469,5 +522,5 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
     pdfUrl: text(get(ficha, "Informe PDF", "PDF") ?? "") || undefined,
     sections, preview,
   }
-  return { poll, issues, stats: { questions: blocks.filter(x => x.b!.kind !== "profile").length, sections: sections.length, format, respondents }, reading }
+  return { poll, issues, stats: { questions: blocks.filter(x => x.b!.kind !== "profile").length, sections: sections.length, format, respondents }, reading, match }
 }

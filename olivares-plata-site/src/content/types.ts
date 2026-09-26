@@ -1,8 +1,9 @@
-export type PartyKey = "pan" | "pri" | "pvem" | "pt" | "mc" | "morena" | "otro" | "nosabe" | "ninguno"
+export type PartyKey = "pan" | "pri" | "prd" | "pvem" | "pt" | "mc" | "morena" | "otro" | "nosabe" | "ninguno" | "nulo"
 
 export const PARTIES: Record<PartyKey, { short: string; name: string; color: string; neutral?: boolean }> = {
   pan: { short: "PAN", name: "Partido Acción Nacional", color: "var(--color-pan)" },
   pri: { short: "PRI", name: "Partido Revolucionario Institucional", color: "var(--color-pri)" },
+  prd: { short: "PRD", name: "Partido de la Revolución Democrática", color: "var(--color-prd)" },
   pvem: { short: "PVEM", name: "Partido Verde Ecologista de México", color: "var(--color-pvem)" },
   pt: { short: "PT", name: "Partido del Trabajo", color: "var(--color-pt)" },
   mc: { short: "MC", name: "Movimiento Ciudadano", color: "var(--color-mc)" },
@@ -10,6 +11,7 @@ export const PARTIES: Record<PartyKey, { short: string; name: string; color: str
   otro: { short: "Otro", name: "Otro partido", color: "var(--color-otro)", neutral: true },
   nosabe: { short: "No sabe", name: "No sabe", color: "var(--color-nosabe)", neutral: true },
   ninguno: { short: "Ninguno", name: "Ninguno", color: "var(--color-ninguno)", neutral: true },
+  nulo: { short: "Nulo", name: "Voto nulo", color: "var(--color-nulo)", neutral: true },
 }
 
 export type Row = { label: string; value: number; party?: PartyKey }
@@ -20,7 +22,7 @@ export type Block =
   | { kind: "careos"; id: string; question: string; panels: { title: string; rows: Row[] }[] }
   | { kind: "rank"; id: string; question: string; panels: { title: string; base?: string; rows: Row[] }[] }
   | { kind: "split"; id: string; question: string; rows: (Row & { tone: "a" | "b" | "c" | "neutral" })[]; flag?: string; pending?: boolean }
-  | { kind: "balance"; id: string; question: string; rows: { name: string; pos: number; neg: number; nsnc: number }[] }
+  | { kind: "balance"; id: string; question: string; rows: { name: string; pos: number; neg: number; nsnc: number }[]; posLabel?: string; negLabel?: string }
   // From interpreted microdata (/admin): answers in questionnaire order ("code") or by size ("value")
   | { kind: "dist"; id: string; question: string; order: "code" | "value"; rows: (Row & { missing?: boolean })[]; quotes?: string[]; pending?: boolean }
   // A battery: several items asked with the same options, one 100% row per item

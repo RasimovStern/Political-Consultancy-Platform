@@ -13,7 +13,7 @@ import { LineChart, ValueBars } from "@/components/charts/data-charts"
  * ------------------------------------------------------------------ */
 
 const colorOf = (r: Row) => (r.party ? PARTIES[r.party].color : "var(--color-navy)")
-const isNeutral = (r: Row) => !!(r.party && PARTIES[r.party].neutral) || /^(no sabe|ninguno|otro)/i.test(r.label)
+const isNeutral = (r: Row) => !!(r.party && PARTIES[r.party].neutral) || /^(no sabe|ninguno|otro|nulo|ns\/nc|nc\b)/i.test(r.label)
 
 export function Frame({ id, question, source, table, children, note, unit = "en %", pending }: {
   id: string; question: string; source: string; table: { head: string[]; rows: (string | number)[][] }
@@ -75,7 +75,7 @@ function Columns({ rows, max, height = 200, sub }: { rows: Row[]; max: number; h
     <div className="grid items-end gap-[2px]" style={{ gridTemplateColumns: `repeat(${rows.length}, minmax(0,1fr))` }}>
       {rows.map(r => (
         <Tip key={r.label} text={`${r.label}${sub?.(r) ? ` (${sub(r)})` : ""}: ${pct(r.value)}`} className="flex flex-col items-center">
-          <span className="mb-1 font-mono text-sm font-semibold tabular-nums">{r.value}</span>
+          <span className="mb-1 font-mono text-sm font-semibold tabular-nums">{Math.round(r.value)}</span>
           <div className="flex w-full items-end" style={{ height }}>
             <div className="mx-auto w-[78%] max-w-14 origin-bottom rounded-t-[2px] animate-[rise_.7s_cubic-bezier(.2,.7,.2,1)_both]"
                  style={{ height: `${(r.value / max) * 100}%`, background: colorOf(r), minHeight: 2 }} />
@@ -133,7 +133,7 @@ function Careos({ b, source }: { b: Extract<Block, { kind: "careos" }>; source: 
                         <span className={cn("min-w-0", isNeutral(r) ? "text-ink-soft" : "font-medium")}>
                           {r.label}{r.party && !PARTIES[r.party].neutral && <span className="ml-1.5 font-mono text-[11px] text-ink-soft">{PARTIES[r.party].short}</span>}
                         </span>
-                        <span className="font-mono font-semibold tabular-nums">{r.value}</span>
+                        <span className="font-mono font-semibold tabular-nums">{Math.round(r.value)}</span>
                       </span>
                       <span className="block h-3">
                         <span className="block h-full origin-left rounded-r-[2px] animate-[grow_.7s_cubic-bezier(.2,.7,.2,1)_both]"
@@ -163,7 +163,7 @@ function HBars({ rows, max, color }: { rows: Row[]; max: number; color?: (r: Row
               <span className="block h-full origin-left rounded-r-[2px] animate-[grow_.7s_cubic-bezier(.2,.7,.2,1)_both]"
                     style={{ width: `${(r.value / max) * 100}%`, background: color ? color(r, i) : colorOf(r), minWidth: 2 }} />
             </span>
-            <span className="font-mono text-sm font-semibold tabular-nums">{r.value}</span>
+            <span className="font-mono text-sm font-semibold tabular-nums">{Math.round(r.value)}</span>
           </Tip>
         </li>
       ))}
@@ -206,36 +206,37 @@ function Rank({ b, source }: { b: Extract<Block, { kind: "rank" }>; source: stri
 
 /* ---------- Diverging opinion balance ---------- */
 function Balance({ b, source }: { b: Extract<Block, { kind: "balance" }>; source: string }) {
-  const rows = [...b.rows].map(r => ({ ...r, bal: r.pos - r.neg })).sort((a, c) => c.bal - a.bal)
+  const rows = [...b.rows].map(r => ({ ...r, bal: Math.round((r.pos - r.neg) * 10) / 10 })).sort((a, c) => c.bal - a.bal)
+  const P = b.posLabel ?? "Positiva", N = b.negLabel ?? "Negativa"
   const max = Math.max(...rows.flatMap(r => [r.pos, r.neg]))
   return (
     <Frame id={b.id} question={b.question} source={source}
-      table={{ head: ["Persona", "Positiva", "Negativa", "Ns/Nc", "Balance"], rows: rows.map(r => [r.name, r.pos, r.neg, r.nsnc, signed(r.bal)]) }}>
+      table={{ head: ["Persona", P, N, "Ns/Nc", "Balance"], rows: rows.map(r => [r.name, r.pos, r.neg, r.nsnc, signed(r.bal)]) }}>
       <div className="grid gap-3">
         <div className="flex flex-wrap gap-4 text-xs text-ink-soft">
-          <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-signal" />Negativa</span>
-          <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-navy" />Positiva</span>
+          <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-signal" />{N}</span>
+          <span className="inline-flex items-center gap-1.5"><i className="size-2.5 rounded-sm bg-navy" />{P}</span>
           <span>Ns/Nc y balance (positiva − negativa) a la derecha</span>
         </div>
         <ul className="m-0 grid list-none gap-3 p-0 md:gap-[6px]">
           <li className="grid grid-cols-[1fr_1fr_5ch_8ch] items-end gap-x-2 font-mono text-[11px] uppercase tracking-wider text-ink-soft md:grid-cols-[minmax(120px,28%)_1fr_1fr_5ch_8ch]">
-            <span className="hidden md:block" /><span className="text-right">Negativa</span><span>Positiva</span><span className="text-right">Ns/Nc</span><span className="text-right">Balance</span>
+            <span className="hidden md:block" /><span className="text-right">{N}</span><span>{P}</span><span className="text-right">Ns/Nc</span><span className="text-right">Balance</span>
           </li>
           {rows.map(r => (
             <li key={r.name}>
-              <Tip text={`${r.name}: positiva ${r.pos}%, negativa ${r.neg}%, Ns/Nc ${r.nsnc}%`}
+              <Tip text={`${r.name}: ${P.toLowerCase()} ${r.pos}%, ${N.toLowerCase()} ${r.neg}%, Ns/Nc ${r.nsnc}%`}
                 className="grid grid-cols-[1fr_1fr_5ch_8ch] items-center gap-x-2 gap-y-1 md:grid-cols-[minmax(120px,28%)_1fr_1fr_5ch_8ch]">
                 <span className="col-span-full text-sm font-medium md:col-span-1 md:text-right">{r.name}</span>
                 <span className="flex h-5 justify-end">
                   <span className="flex h-full origin-right items-center justify-start rounded-l-[2px] bg-signal pl-1.5 font-mono text-[11px] font-semibold text-night animate-[grow_.7s_both]"
-                        style={{ width: `${(r.neg / max) * 100}%` }}>{r.neg}</span>
+                        style={{ width: `${(r.neg / max) * 100}%` }}>{r.neg >= 6 ? Math.round(r.neg) : ""}</span>
                 </span>
                 <span className="flex h-5">
                   <span className="flex h-full origin-left items-center justify-end rounded-r-[2px] bg-navy pr-1.5 font-mono text-[11px] font-semibold text-white animate-[grow_.7s_both]"
-                        style={{ width: `${(r.pos / max) * 100}%` }}>{r.pos}</span>
+                        style={{ width: `${(r.pos / max) * 100}%` }}>{r.pos >= 6 ? Math.round(r.pos) : ""}</span>
                 </span>
-                <span className="text-right font-mono text-sm tabular-nums text-ink-soft">{r.nsnc}</span>
-                <span className={cn("text-right font-mono text-sm font-semibold tabular-nums", r.bal < 0 && "text-[#A2461A]")}>{signed(r.bal)}</span>
+                <span className="text-right font-mono text-sm tabular-nums text-ink-soft">{Math.round(r.nsnc)}</span>
+                <span className={cn("text-right font-mono text-sm font-semibold tabular-nums", r.bal < 0 && "text-[#A2461A]")}>{signed(Math.round(r.bal))}</span>
               </Tip>
             </li>
           ))}
