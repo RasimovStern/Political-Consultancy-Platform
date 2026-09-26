@@ -6,16 +6,14 @@
 import { isPublicHttpUrl, parseMeta, type LinkMeta } from "../src/lib/link-meta"
 import { extractArticle, summarize } from "../src/lib/article-text"
 import { fixTitle } from "../src/lib/title-case"
-import { aiEnabled, summarizeWithClaude } from "./summarize-ai"
 
 const UA = "Mozilla/5.0 (compatible; OlivaresPlataBot/1.0; +https://olivaresplata.com.mx) link-preview"
 const MAX = 1_500_000
 
 /**
- * `summary`: also read the article body and have Claude write a Spanish summary.
- * `ai: false` (cost guard refused, see guard.ts) or no ANTHROPIC_API_KEY → key-sentence summary instead.
+ * `summary`: also read the article body and pick its key sentences as the card's summary.
  */
-export async function fetchPreview(target: string, opts: { summary?: boolean; ai?: boolean } = {}): Promise<{ status: number; body: LinkMeta | { error: string } }> {
+export async function fetchPreview(target: string, opts: { summary?: boolean } = {}): Promise<{ status: number; body: LinkMeta | { error: string } }> {
   if (!isPublicHttpUrl(target)) return { status: 400, body: { error: "URL no válida (use un enlace público http/https)." } }
   let url = target
   const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 8000)
@@ -50,11 +48,8 @@ export async function fetchPreview(target: string, opts: { summary?: boolean; ai
     if (art.h1 && (!meta.title || (wc(meta.title) < 4 && wc(art.h1) >= 4))) meta.title = fixTitle(art.h1, { lang: meta.lang, context: art.paragraphs.slice(0, 3) })   // generic <title> like «Inicio»
     if (!meta.image && art.image) meta.image = art.image
     meta.words = art.words
-    meta.aiConfigured = aiEnabled()
-    const ai = aiEnabled() && opts.ai !== false && art.words >= 60 ? await summarizeWithClaude({ title: meta.title, outlet: meta.outlet, lang: meta.lang, text: art.paragraphs.join("\n\n") }) : null
-    const auto = ai ? null : summarize(art.paragraphs, { avoid: [meta.title ?? "", meta.description ?? ""] })
-    if (ai) { meta.summary = ai.summary; meta.summaryVia = "ia"; if (ai.title) meta.aiTitle = ai.title }
-    else if (auto && art.words >= 60) { meta.summary = auto; meta.summaryVia = "automatico" }
+    const auto = summarize(art.paragraphs, { avoid: [meta.title ?? "", meta.description ?? ""] })
+    if (auto && art.words >= 60) { meta.summary = auto; meta.summaryVia = "automatico" }
     return { status: 200, body: meta }
   } catch (e) {
     return { status: 504, body: { error: (e as Error).name === "AbortError" ? "El sitio tardó demasiado en responder." : "No se pudo descargar la página." } }

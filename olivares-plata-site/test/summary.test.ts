@@ -43,27 +43,12 @@ console.log("  resumen ES:", b.summary)
 check("es summary automatic", b.summaryVia === "automatico" && String(b.summary).includes("41 por ciento"), b.summary)
 check("es outlet/country", b.outlet === "El Imparcial" && b.country === "MX", b)
 
-// 5. AI path: with ANTHROPIC_API_KEY the endpoint asks Claude (mocked), in Spanish; the key goes only in the header
+// 5. No AI anywhere: even with an Anthropic key in the environment, nothing is sent to Anthropic
 process.env.ANTHROPIC_API_KEY = "test-key"
-let sent: { headers?: Record<string, string>; body?: string } = {}
-globalThis.fetch = (async (u: string, init?: RequestInit) => {
-  if (u.startsWith("https://api.anthropic.com/")) {
-    sent = { headers: init?.headers as Record<string, string>, body: String(init?.body) }
-    return new Response(JSON.stringify({ content: [{ type: "text", text: "AtlasIntel, instituto fundado en Brasil, encabeza el ranking de precisión de Nate Silver tras tener el menor error medio en la elección presidencial de EE. UU. de 2024." }] }), { headers: { "content-type": "application/json" } })
-  }
-  return new Response(html, { headers: { "content-type": "text/html" } })
-}) as typeof fetch
-const ai = (await fetchPreview(OG, { summary: true })).body as Record<string, unknown>
-console.log("  resumen IA (simulado):", ai.summary)
-check("ai used", ai.summaryVia === "ia" && String(ai.summary).startsWith("AtlasIntel, instituto fundado en Brasil"), ai)
-check("ai key in header only", sent.headers?.["x-api-key"] === "test-key" && !sent.body?.includes("test-key"))
-check("ai gets article text, not boilerplate", !!sent.body?.includes("sete estados-pêndulo") && !sent.body?.includes("Publicidade"), sent.body?.slice(0, 300))
-check("ai asked in Spanish", !!sent.body?.includes("español"))
-
-// 6. AI failure falls back to the automatic summary
-globalThis.fetch = (async (u: string) => u.startsWith("https://api.anthropic.com/") ? new Response("{}", { status: 529 }) : new Response(html, { headers: { "content-type": "text/html" } })) as typeof fetch
-const fb = (await fetchPreview(OG, { summary: true })).body as Record<string, unknown>
-check("ai failure → automatic", fb.summaryVia === "automatico" && String(fb.summary).startsWith("A AtlasIntel"), fb)
+let anthropicCalls = 0
+globalThis.fetch = (async (u: string) => { if (u.includes("anthropic.com")) anthropicCalls++; return new Response(html, { headers: { "content-type": "text/html" } }) }) as typeof fetch
+const nk = (await fetchPreview(OG, { summary: true })).body as Record<string, unknown>
+check("never calls Claude", anthropicCalls === 0 && nk.summaryVia === "automatico" && String(nk.summary).startsWith("A AtlasIntel"), nk)
 delete process.env.ANTHROPIC_API_KEY
 
 // 7. summary=false keeps the fast head-only mode

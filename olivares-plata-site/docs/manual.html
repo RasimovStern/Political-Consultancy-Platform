@@ -298,8 +298,8 @@
 
     <section id="press">
       <h2>Press notes and interviews</h2>
-      <p>In Administración → <span class="btn">Agregar nota de prensa</span>, paste the article or video link. Image, outlet, country and date fill in by themselves, and Claude writes the <b>headline and summary in Spanish</b>, even for Portuguese or English articles. Two buttons switch between «Titular en español (IA)» and «Titular del medio». Anything you edit stays yours: «Volver a leer» never overwrites it. If a site blocks the lookup (paywalls), a yellow box asks you to paste the article text instead. Notes save in this browser; <span class="btn">Descargar JSON para publicar</span> gives the file for the developer.</p>
-      <p class="soft">In the preview, the AI summary uses your own Claude account and asks permission the first time. On the hosted site it uses the firm's API key.</p>
+      <p>In Administración → <span class="btn">Agregar nota de prensa</span>, paste the article or video link. Headline, image, outlet, country, date and a short summary (the article's key sentences, in its original language) fill in by themselves. Edit anything you like, for example translate the headline into Spanish; your edits are never overwritten by «Volver a leer». If a site blocks the lookup (paywalls), a yellow box asks you to paste the article text instead. Notes save in this browser; <span class="btn">Descargar JSON para publicar</span> gives the file for the developer.</p>
+      <p class="soft">No AI service is used anywhere on the site, and no API key is needed.</p>
     </section>
 
     <section id="preview">
@@ -311,7 +311,7 @@
           <tr><td>Direct links to a page</td><td>No, use the menu</td><td>Yes</td></tr>
           <tr><td>Downloads</td><td>Ask you to confirm first</td><td>Normal</td></tr>
           <tr><td>Práctica images</td><td>Stand-in crops of the hero</td><td>Photos (to be replaced by the client's)</td></tr>
-          <tr><td>Press link lookup</td><td>The page can't be opened from the preview: paste the article text and Claude writes headline and summary; paste the photo with Ctrl+V</td><td>Automatic on paste, via <code>/api/preview</code> (needs <code>ANTHROPIC_API_KEY</code> for the Spanish headline and summary)</td></tr>
+          <tr><td>Press link lookup</td><td>The page can't be opened from the preview: paste the article text for the summary, and the photo with Ctrl+V</td><td>Automatic on paste, via <code>/api/preview</code></td></tr>
           <tr><td>Drafts</td><td colspan="2">Saved only in the browser that made them, on both</td></tr>
         </tbody>
       </table></div>
@@ -330,7 +330,6 @@ npm run build:preview  # → dist-preview/olivares-plata.html (the claude.ai pre
       <ul class="plain">
         <li>Host <code>dist/</code> on Netlify or Vercel. The serverless functions are in <code>netlify/functions/</code> and <code>api/</code>.</li>
         <li>Add an SPA fallback so direct links work: on Netlify a <code>_redirects</code> file with <code>/*  /index.html  200</code>, on Vercel a rewrite to <code>/index.html</code>. It isn't in the repo yet.</li>
-        <li>Set <code>ANTHROPIC_API_KEY</code> in the host's environment variables for AI summaries (<code>.env.example</code>).</li>
         <li><b>Protect <code>/admin</code> and <code>/api/*</code></b> with the host's password or access control before launch.</li>
       </ul>
       <h3>Publish a poll from its JSON</h3>

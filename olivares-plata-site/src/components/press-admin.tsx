@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from "react"
 import { saveFile } from "@/lib/save-file"
 import { Link } from "react-router-dom"
-import { Check, ClipboardPaste, Download, ExternalLink, ImageUp, Info, Link2, Loader2, Pencil, RefreshCw, RotateCcw, Save, Sparkles, Trash2, TriangleAlert } from "lucide-react"
+import { Check, ClipboardPaste, Download, ExternalLink, ImageUp, Info, Link2, Loader2, Pencil, RefreshCw, RotateCcw, Save, TextQuote, Trash2, TriangleAlert } from "lucide-react"
 import { PressCard } from "@/components/press-card"
 import { COUNTRY_NAME, getPressDrafts, pressId, removePressDraft, savePressDraft, type PressItem } from "@/content/press"
 import { normaliseUrl, previewLink, type PreviewVia } from "@/lib/link-preview"
 import { summarize } from "@/lib/article-text"
-import { aiSummarize } from "@/lib/ai-summary"
 import { fixTitle } from "@/lib/title-case"
 import { cn } from "@/lib/utils"
 
@@ -21,8 +20,8 @@ const EMPTY: PressItem = { id: "", url: "", title: "", kind: "articulo" }
 const FORM_KEY = "op:medios:formulario:v1"
 
 type Field = "title" | "description" | "image" | "outlet" | "country" | "published" | "author" | "kind"
-type SummarySource = "ia" | "ia-texto" | "automatico" | "texto"
-type Options = { summary?: string; summaryVia?: SummarySource; teaser?: string; words?: number; aiConfigured?: boolean; aiTitle?: string; originalTitle?: string }
+type SummarySource = "automatico" | "texto"
+type Options = { summary?: string; summaryVia?: SummarySource; teaser?: string; words?: number }
 type FormState = { url: string; item: PressItem | null; auto: Partial<PressItem>; edited: Field[]; options: Options; via: PreviewVia | null; warn: string }
 const BLANK: FormState = { url: "", item: null, auto: {}, edited: [], options: {}, via: null, warn: "" }
 const FIELDS: Field[] = ["title", "description", "image", "outlet", "country", "published", "author", "kind"]
@@ -66,9 +65,6 @@ export function PressAdmin() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState(init.item ? "Se recuperó la nota que estaba editando." : "")
   const [pasted, setPasted] = useState("")
-  const [aiBusy, setAiBusy] = useState(false)
-  const [aiNote, setAiNote] = useState("")
-  const aiSeq = useRef(0)
   const [saved, setSaved] = useState(getPressDrafts)
   const fileInput = useRef<HTMLInputElement>(null)
   const lastRun = useRef(init.item?.url ?? "")
@@ -103,18 +99,15 @@ export function PressAdmin() {
     const r = await previewLink(clean, { fresh })
     if (my !== seq.current) return                                          // a newer link was pasted meanwhile
     setBusy(false); setVia(r.via); setWarn(r.error ?? "")
-    const { summary, summaryVia, words, description: teaser, guessed: _g, aiConfigured, aiTitle, ...meta } = r.meta // eslint-disable-line @typescript-eslint/no-unused-vars
+    const { summary, summaryVia, words, description: teaser, guessed: _g, ...meta } = r.meta // eslint-disable-line @typescript-eslint/no-unused-vars
     const { item, edited, options, saved } = live.current
     const sameArticle = !!item && (source.current === clean || item.url === clean)   // judged by the link the admin gave
     source.current = clean
     const keep = sameArticle ? new Set(edited) : new Set<Field>()            // a different article starts clean
     if (sameArticle && r.meta.guessed) keep.add("title")                    // a guess from the link never replaces a real headline
     if (!sameArticle) { setEdited(keep); setPasted("") }
-    // Claude's Spanish headline goes on the card; the outlet's own headline stays one click away.
-    const next: Partial<PressItem> = { ...meta, title: aiTitle ?? meta.title ?? "", description: summary ?? teaser, kind: meta.kind ?? "articulo", country: meta.country ?? "MX" }
-    const titles = aiTitle ? { aiTitle, originalTitle: meta.title } : {}
-    setOptions(sameArticle && /texto/.test(options.summaryVia ?? "") && summaryVia !== "ia" ? { ...options, teaser, aiConfigured } : { summary, summaryVia, teaser, words, aiConfigured, ...titles })
-    if (!sameArticle) setAiNote("")
+    const next: Partial<PressItem> = { ...meta, title: meta.title ?? "", description: summary ?? teaser, kind: meta.kind ?? "articulo", country: meta.country ?? "MX" }
+    setOptions(sameArticle && options.summaryVia === "texto" ? { ...options, teaser } : { summary, summaryVia, teaser, words })
     setAuto(next)
     const existing = saved.find(s => s.url === r.meta.url)
     setItem(prev => ({ ...fill(next, sameArticle ? prev : null, keep), id: (sameArticle && prev?.id) || existing?.id || pressId(r.meta) }))
@@ -137,35 +130,21 @@ export function PressAdmin() {
     <button type="button" onClick={() => restore(k)} className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent p-0 text-xs font-normal text-navy">
       <RotateCcw size={12} />Editado · usar el automático</button>) : null
 
-  // Article text pasted by the admin (for pages the site can't open). A key-sentence summary appears
-  // at once; Claude's Spanish summary replaces it a moment later (unless the admin already edited it).
+  // Article text pasted by the admin (for pages the site can't open: paywalls, bot blocks):
+  // its key sentences become the summary, and the headline is taken from it when the link gave none.
   const applyPastedText = (text: string) => {
-    setPasted(text); setAiNote("")
-    const my = ++aiSeq.current
-    if (!item || text.trim().length < 200) { setAiBusy(false); return }
+    setPasted(text)
+    if (!item || text.trim().length < 200) return
     const r = fromPastedText(text, [item.title, options.teaser ?? ""])
     const headline = via === "dominio" && r.headline ? fixTitle(r.headline, { lang: item.lang, context: [text] }) : undefined
-    const put = (summary: string, summaryVia: SummarySource, aiTitle?: string | null) => {
-      const title = aiTitle ?? headline
-      setOptions(o => ({ ...o, summary, summaryVia, words: r.words, ...(aiTitle ? { aiTitle, originalTitle: o.originalTitle ?? headline ?? item.title } : {}) }))
-      setAuto(a => ({ ...a, description: summary, ...(title ? { title } : {}) }))
-      setItem(i => i && {
-        ...i,
-        ...(!live.current.edited.has("description") ? { description: summary } : {}),
-        ...(title && !live.current.edited.has("title") ? { title } : {}),
-      })
-    }
-    if (r.summary) put(r.summary, "texto")
-    setAiBusy(true)
-    setTimeout(async () => {
-      if (my !== aiSeq.current) return                                        // still typing / pasted again
-      const body = text.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 60).join("\n\n") || text
-      const ai = await aiSummarize({ text: body, title: headline ?? item.title, outlet: item.outlet, lang: item.lang })
-      if (my !== aiSeq.current) return
-      setAiBusy(false)
-      if ("reason" in ai) setAiNote(`${ai.reason} Se usa el resumen automático.`)
-      else put(ai.summary, "ia-texto", ai.title)
-    }, 900)
+    if (!r.summary && !headline) return
+    if (r.summary) setOptions(o => ({ ...o, summary: r.summary!, summaryVia: "texto", words: r.words }))
+    setAuto(a => ({ ...a, ...(r.summary ? { description: r.summary } : {}), ...(headline ? { title: headline } : {}) }))
+    setItem(i => i && {
+      ...i,
+      ...(r.summary && !live.current.edited.has("description") ? { description: r.summary } : {}),
+      ...(headline && !live.current.edited.has("title") ? { title: headline } : {}),
+    })
   }
   // An image pasted anywhere in the form (screenshot or "Copy image") becomes the thumbnail.
   const onPasteImage = async (e: ClipboardEvent) => {
@@ -173,7 +152,7 @@ export function PressAdmin() {
     if (f) { e.preventDefault(); set("image", await fileToDataUrl(f)) }
   }
 
-  const reset = () => { source.current = ""; aiSeq.current++; setAiBusy(false); setAiNote(""); setItem(null); setVia(null); setWarn(""); setUrl(""); setAuto({}); setEdited(new Set()); setOptions({}); setPasted(""); lastRun.current = "" }
+  const reset = () => { source.current = ""; setItem(null); setVia(null); setWarn(""); setUrl(""); setAuto({}); setEdited(new Set()); setOptions({}); setPasted(""); lastRun.current = "" }
   const save = (e: FormEvent) => {
     e.preventDefault(); if (!item) return
     if (!item.title.trim()) { setWarn("Falta el titular."); return }
@@ -193,15 +172,12 @@ export function PressAdmin() {
     saveFile(`medios-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(list, null, 2))
   }
   const chip = (on: boolean) => cn("inline-flex cursor-pointer items-center gap-1.5 rounded-xs border px-2.5 py-1 text-[13px] font-medium", on ? "border-navy bg-navy text-white" : "border-line-strong bg-transparent text-ink")
-  const SUMMARY_LABEL: Record<SummarySource, string> = { ia: "Resumen con IA (Claude)", "ia-texto": "Resumen con IA (Claude)", automatico: "Resumen automático (sin IA)", texto: "Resumen automático (sin IA)" }
+  const SUMMARY_LABEL: Record<SummarySource, string> = { automatico: "Frases clave de la nota", texto: "Frases clave del texto pegado" }
   const SUMMARY_NOTE: Record<SummarySource, string> = {
-    ia: "Redactado por Claude en español a partir del texto completo de la nota",
-    "ia-texto": "Redactado por Claude en español a partir del texto pegado",
     automatico: "Frases clave del texto de la nota, en su idioma original",
     texto: "Frases clave del texto pegado, en su idioma original",
   }
-  const isAi = options.summaryVia === "ia" || options.summaryVia === "ia-texto"
-  const needsText = !!item && (!isAi || !!pasted)
+  const needsText = !!item
   const blocked = via === "dominio" && item?.kind !== "entrevista"          // page couldn't be opened: pasting the text is the next step
   const pasteBox = (big: boolean) => (
     <textarea id={big ? "press-text" : undefined} rows={big ? 5 : 4} value={pasted} onChange={e => applyPastedText(e.target.value)}
@@ -242,7 +218,6 @@ export function PressAdmin() {
           {warn ? <TriangleAlert size={16} className="mt-0.5 flex-none text-[#A2461A]" /> : <Check size={16} className="mt-0.5 flex-none text-[#1B6B3A]" />}
           <span>{warn || (via && VIA[via])}
             {!warn && via === "sitio" && !options.summary && " · la página no dejó leer el texto completo; se usa la descripción del medio"}
-            {!warn && options.aiTitle && " · titular y resumen escritos en español por Claude"}
             {!warn && edited.size > 0 && ` · se conservaron sus cambios (${edited.size} ${edited.size === 1 ? "campo" : "campos"})`}</span>
         </p>
       )}
@@ -253,13 +228,11 @@ export function PressAdmin() {
           <ol className="m-0 grid gap-2 pl-5 text-sm md:grid-cols-3 md:gap-4">
             <li><a href={item.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-semibold text-navy">Abra la nota <ExternalLink size={13} /></a> en otra pestaña.</li>
             <li>Seleccione todo y copie: <b>Ctrl+A</b>, <b>Ctrl+C</b> (Mac: <b>⌘A</b>, <b>⌘C</b>).</li>
-            <li>Pegue aquí. Claude escribe el titular y el resumen en español y los pone abajo.</li>
+            <li>Pegue aquí. Las frases clave de la nota se ponen abajo, en «Resumen»; edítelas a su gusto.</li>
           </ol>
           {pasteBox(true)}
           <p className="m-0 flex items-center gap-1.5 text-[13px]">
-            {aiBusy ? <><Loader2 size={13} className="animate-spin text-navy" />Claude está resumiendo la nota…</>
-              : isAi ? <><Check size={13} className="text-[#1B6B3A]" />Resumen listo: revíselo abajo, en «Resumen».</>
-              : options.summary && pasted ? <><Check size={13} className="text-[#1B6B3A]" />Resumen automático listo abajo.{aiNote && ` ${aiNote}`}</>
+            {options.summary && pasted ? <><Check size={13} className="text-[#1B6B3A]" />Resumen listo abajo: revíselo y edítelo.</>
               : <span className="text-ink-soft">También puede pegar la foto de la nota con Ctrl+V para usarla como imagen.</span>}
           </p>
         </section>
@@ -281,13 +254,7 @@ export function PressAdmin() {
                   <button type="button" title="Mayúscula inicial, nombres propios, siglas y acentos"
                     onClick={() => set("title", fixTitle(item.title, { guessed: true, lang: item.lang ?? (item.country === "BR" ? "pt" : "es"), context: [item.description ?? "", pasted] }))}
                     className="cursor-pointer border-0 bg-transparent p-0 text-xs font-normal text-navy">Aa Corregir mayúsculas</button></span></span>
-              {options.aiTitle && options.originalTitle && options.aiTitle !== options.originalTitle && (
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Origen del titular">
-                  <button type="button" role="radio" aria-checked={item.title === options.aiTitle} onClick={() => set("title", options.aiTitle!)} className={chip(item.title === options.aiTitle)}><Sparkles size={13} />Titular en español (IA)</button>
-                  <button type="button" role="radio" aria-checked={item.title === options.originalTitle} onClick={() => set("title", options.originalTitle!)} className={chip(item.title === options.originalTitle)}>Titular del medio</button>
-                </div>)}
               <textarea id="press-title" rows={2} required value={item.title} onChange={e => set("title", e.target.value)} className={field} />
-              {options.aiTitle && item.title === options.aiTitle && <span className="text-xs font-normal text-ink-soft">Redactado por Claude en español a partir de la nota. Original: «{options.originalTitle}».</span>}
             </div>
 
             <div className="grid gap-1.5 text-sm font-medium">
@@ -300,28 +267,23 @@ export function PressAdmin() {
                 <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Origen del resumen">
                   {options.summary && (
                     <button type="button" role="radio" aria-checked={item.description === options.summary} onClick={() => set("description", options.summary)} className={chip(item.description === options.summary)}>
-                      <Sparkles size={13} />{SUMMARY_LABEL[options.summaryVia ?? "automatico"]}</button>)}
+                      <TextQuote size={13} />{SUMMARY_LABEL[options.summaryVia ?? "automatico"]}</button>)}
                   {options.teaser && options.teaser !== options.summary && (
                     <button type="button" role="radio" aria-checked={item.description === options.teaser} onClick={() => set("description", options.teaser)} className={chip(item.description === options.teaser)}>
                       Descripción del medio</button>)}
                 </div>
               )}
               <textarea id="press-summary" rows={4} value={item.description ?? ""} onChange={e => set("description", e.target.value)} placeholder="Una o dos frases. Si queda vacío, la tarjeta muestra solo el titular." className={field} />
-              {aiBusy && <span className="inline-flex items-center gap-1.5 text-xs font-normal text-navy"><Loader2 size={12} className="animate-spin" />Claude está resumiendo la nota en español…</span>}
-              {options.summary && !aiBusy && (
+              {options.summary && (
                 <span className="text-xs font-normal text-ink-soft">
                   {SUMMARY_NOTE[options.summaryVia ?? "automatico"]}
                   {options.words ? ` · ${options.words.toLocaleString("es-MX")} palabras leídas` : ""}. Revíselo antes de guardar.
                 </span>
               )}
-              {aiNote && !aiBusy && <span className="text-xs font-normal text-[#A2461A]">{aiNote}</span>}
-              {options.summaryVia === "automatico" && options.aiConfigured === false && !aiNote && (
-                <span className="text-xs font-normal text-[#A2461A]">La IA no está configurada en el servidor: agregue ANTHROPIC_API_KEY para que Claude escriba los resúmenes en español.</span>
-              )}
               {needsText && !blocked && (
                 <details open={!options.summary || !!pasted} className="group mt-1 border border-dashed border-line-strong px-3 py-2">
                   <summary className="flex cursor-pointer list-none items-center gap-2 text-[13px] font-medium text-navy"><ClipboardPaste size={14} />
-                    {pasted ? "Texto pegado de la nota" : options.summary ? "Resumir con IA: pegue aquí el texto de la nota" : "¿Sin resumen? Pegue aquí el texto de la nota y Claude lo resume"}</summary>
+                    {pasted ? "Texto pegado de la nota" : options.summary ? "Otro resumen: pegue aquí el texto de la nota" : "¿Sin resumen? Pegue aquí el texto de la nota"}</summary>
                   {pasteBox(false)}
                 </details>
               )}

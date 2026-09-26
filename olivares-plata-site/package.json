@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test:import": "tsx --tsconfig tsconfig.app.json test/import.test.ts",
     "test:wiki": "tsx --tsconfig tsconfig.app.json test/wiki.test.ts",
-    "test:press": "tsx --tsconfig tsconfig.app.json test/press.test.ts && tsx --tsconfig tsconfig.app.json test/summary.test.ts && tsx --tsconfig tsconfig.app.json test/ai.test.ts",
+    "test:press": "tsx --tsconfig tsconfig.app.json test/press.test.ts && tsx --tsconfig tsconfig.app.json test/summary.test.ts",
     "test": "npm run test:import && npm run test:wiki && npm run test:press",
     "build:preview": "VITE_HASH_ROUTER=1 vite build --config vite.preview.config.ts && node scripts/build-preview.mjs"
   },

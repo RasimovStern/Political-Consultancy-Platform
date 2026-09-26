@@ -61,15 +61,12 @@ Pasting a link starts the lookup immediately. Tracking parameters (utm_*, fbclid
   2. If there's no endpoint (static hosting only): Microlink's public API, free tier of about 50 links/day.
   3. YouTube: the thumbnail and title come without a server.
   4. If all else fails: the outlet and country are recognised from the domain (a list of about 45 Mexican, Brazilian and international outlets, plus the country TLD), and the admin types the headline and summary.
-- **Summary of the article: written by Claude, in Spanish.** The endpoint reads the article body. It uses the JSON-LD `articleBody` or the page's article container, and drops menus, captions, «Leia também», ads, newsletter boxes and footers. Claude (Anthropic API) then writes 1–2 sentences in Mexican Spanish, even for Portuguese or English articles, using only facts in the text. The prompt is in `src/lib/summary-prompt.ts`.
-  - **Setup:** add `ANTHROPIC_API_KEY` in the host's environment variables (`.env.example`). `ANTHROPIC_MODEL` changes the model (default `claude-haiku-4-5`). The key stays on the server.
-  - **Pasted text:** for pages the server can't open, the admin pastes the article text and `POST /api/summarize` has Claude summarise it. A key-sentence summary appears instantly and is replaced by Claude's a second later.
-  - **In the claude.ai preview**, which has no server, the page asks Claude through the viewer's own account (the artifact `sample` capability, with a consent prompt the first time).
-  - **Fallback:** if Claude isn't configured or doesn't answer, the key-sentence summary (`src/lib/article-text.ts`, no AI, original language) is used and the form says why.
-  - **Cost control:** each summary is one small API call; results are cached 24 h at the host per link. `server/guard.ts` refuses AI requests from other websites and caps each visitor at `AI_MAX_PER_HOUR` (default 60) per server instance. **Before launch, protect `/admin` and `/api/*` with the host's access control** (Netlify password protection, Vercel protection or Cloudflare Access), so only staff can spend API credit.
-  - **In the admin form:** the «Resumen con IA (Claude)» button and «Descripción del medio» (the outlet's own teaser) switch between the two; the text stays editable; a summary the admin edited is never replaced.
+- **Summary of the article: its key sentences, no AI.** The endpoint reads the article body (the JSON-LD `articleBody` or the page's article container, dropping menus, captions, «Leia também», ads, newsletter boxes and footers) and picks its key sentences (`src/lib/article-text.ts`), in the article's original language. No AI service is used anywhere on the site, so no API key is needed.
+  - **Pasted text:** for pages the server can't open, the admin pastes the article text; its key sentences become the summary, and the headline is taken from it when the link gave none.
+  - **In the admin form:** «Frases clave de la nota» and «Descripción del medio» (the outlet's own teaser) switch between the two; the text stays editable; a summary the admin edited is never replaced.
+  - **Other websites** may not use `/api/preview` (`server/guard.ts` refuses requests from other origins).
   - **Fallbacks for title and image:** if the page has no preview tags, the title comes from the page's `<h1>` (also when `<title>` is generic, e.g. «Inicio»), and the thumbnail from the first large photo in the article.
-  - **Tests:** `test/ai.test.ts` (14 checks: endpoint, key handling, guard, rate limit, fallbacks) and `test/summary.test.ts` (20 checks).
+  - **Tests:** `test/summary.test.ts` (16 checks, including that nothing is ever sent to an AI service).
 - **Automatic on paste or typing:** pasting a link starts the lookup at once, and typing one starts it after a short pause. The headline, image and summary fill themselves in.
 - **Edits are kept:**
   - Fields the admin changes are marked «Editado» and are never overwritten by «Volver a leer». «Usar el automático» brings the generated value back.
@@ -144,9 +141,6 @@ Drop the questionnaire with the base (or before, or after). It is the base's cod
 - **Indicator tables** (one country, many indicators, e.g. API_MEX): rows are indicators with unit (from the name), topic (from the World Bank code) and definition (metadata sheet). Views: Indicador and Panorama; no ranking across units.
 - **Elections:** winner and margin, effective number of parties (Laakso–Taagepera), turnout rank among the same election, swing since the previous election, wins per party, median share where the party ran. Turnout 0–1.5 is read as a proportion; union columns (CDU/CSU) hide their parts (CDU, CSU) in results.
 - **«Cómo se entendió el archivo»** (src/components/table-reading.tsx) for data and election files, like the survey reading.
-
-## Spanish headlines for press notes
-Claude answers `{"titular", "resumen"}` (src/lib/summary-prompt.ts): the Spanish headline goes on the card, the outlet's headline stays available («Titular del medio»). Same for pasted text (`POST /api/summarize` returns `title`) and in the claude.ai preview (`sample`). Edited fields are never overwritten.
 
 ## General data tables (World Bank, INEGI, CONAPO…)
 If a file isn't a poll template, the page looks for a data table:
