@@ -7,6 +7,7 @@
  */
 import type { Cell, SheetIn } from "@/lib/survey-import"
 import { findParty, partyPart, type Party } from "@/content/parties"
+import type { TableReading } from "@/lib/dataset-import"
 
 export type Role =
   | "id" | "name" | "group" | "time" | "date" | "category"
@@ -138,7 +139,7 @@ export function understand(sheets: SheetIn[]): Schema | null {
   const COUNTRY: Record<string, string> = { DE: "Alemania", MX: "México", ES: "España", US: "Estados Unidos", GB: "Reino Unido", FR: "Francia", BR: "Brasil", AR: "Argentina", CO: "Colombia", CL: "Chile" }
   const group = first("group"), category = first("category")
   const groups = group != null ? new Set(rows.map(r => str(r[group]))).size : 0
-  const cats = category != null ? [...new Set(rows.map(r => str(r[category])))].slice(0, 3) : []
+  const cats = category != null ? [...new Set(rows.map(r => str(r[category])).filter(Boolean))].slice(0, 3) : []
   const flags = columns.filter(c => c.role === "flag").length
   const unit = entity != null ? norm(head[entity]).includes("ags") || /gemeinde|municip/.test(norm(head[entity])) ? "municipio" : "unidad" : "fila"
   const summary = kind === "table"
@@ -156,3 +157,56 @@ export const pctOf = (col: Column, c: Cell) => { const v = numOf(c); return v ==
 export const labelOf = (s: Schema, r: Cell[]) => str(s.entity != null ? r[s.entity] : r[0])
 export const yearOf = (s: Schema, r: Cell[]) => s.time != null ? numOf(r[s.time]) : s.date != null ? Number(str(r[s.date]).slice(0, 4)) || null : null
 export { str as cellText }
+
+/**
+ * Turnout of a row as 0–100. Computed from voters ÷ electorate when both columns exist; otherwise
+ * each value on its own: no real election has a turnout below 1.5%, so 0.63 is 63%, not 0.63%.
+ */
+export function turnoutOf(schema: Schema, r: Cell[]): number | null {
+  const col = (role: Role) => schema.columns.find(c => c.role === role)
+  const el = col("eligible"), vo = col("voters"), tu = col("turnout")
+  const e = el ? numOf(r[el.index]) : null, v = vo ? numOf(r[vo.index]) : null
+  if (e && v != null && e > 0 && v <= e * 1.05) return (v / e) * 100
+  const t = tu ? numOf(r[tu.index]) : null
+  return t == null ? null : t <= 1.5 ? t * 100 : t
+}
+
+/** Parties that are parts of a union column in the same file (CDU and CSU when CDU/CSU exists). */
+export function unionParts(cols: Column[]): Set<number> {
+  const out = new Set<number>()
+  for (const c of cols) {
+    if (!c.party) continue
+    const union = cols.find(u => u !== c && u.party && u.party.short.includes("/") && u.party.short.split("/").includes(c.party!.short))
+    if (union) out.add(c.index)
+  }
+  return out
+}
+
+/** «Cómo se entendió el archivo» for an election file. */
+export function electionReading(schema: Schema): TableReading {
+  const by = (roles: Role[]) => schema.columns.filter(c => roles.includes(c.role))
+  const item = (c: Column) => ({ name: c.name, why: c.party ? `${ROLE_LABEL[c.role]}: ${c.party.name}${c.fraction ? " (0–1, se muestra en %)" : ""}.` : `${ROLE_LABEL[c.role]}: ${c.reason}.` })
+  const groups: TableReading["groups"] = [
+    { title: "Unidad", note: "qué es cada fila", items: by(["name", "id", "group"]).map(item) },
+    { title: "Elección", note: "cuándo y qué tipo", items: by(["time", "date", "category"]).map(item) },
+    { title: "Conteos", note: "electores y votos", items: by(["eligible", "voters", "valid", "count", "turnout"]).map(item) },
+    { title: "Partidos", note: "se grafican", items: by(["party-share", "party-votes", "party-seats", "other-share"]).map(item) },
+    { title: "No se grafican", note: "control, vacías y otras medidas", items: by(["flag", "empty", "text", "measure"]).map(item) },
+  ].filter(g => g.items.length)
+  const assumptions: string[] = []
+  const flags = by(["flag"]).length
+  if (flags) assumptions.push(`${flags} columnas de control de calidad (replaced_0_with_na_*, 0/1) no se grafican.`)
+  if (by(["party-share"]).some(c => c.fraction)) assumptions.push("Los votos por partido vienen como proporción (0–1) y se muestran como porcentaje de votos válidos.")
+  if (by(["party-votes"]).length) assumptions.push("Los partidos vienen en votos; se convierten a % de votos válidos (o del total de votos por partido si no hay columna de válidos).")
+  const el = by(["eligible"])[0], vo = by(["voters"])[0]
+  if (el && vo) assumptions.push(`La participación se calcula como ${vo.name} ÷ ${el.name}${by(["turnout"]).length ? ` (la columna ${by(["turnout"])[0].name} solo se usa si faltan)` : ""}.`)
+  else if (by(["turnout"]).length) assumptions.push("Participación: valores de 0 a 1.5 se leen como proporción (0.63 = 63%).")
+  const parts = unionParts(schema.columns)
+  if (parts.size) assumptions.push(`${[...parts].map(i => schema.columns[i].party!.short).join(" y ")} ya están dentro de ${schema.columns.find(c => c.party?.short.includes("/"))!.party!.short}: en los resultados solo se muestra la unión, para no contar dos veces.`)
+  if (schema.category != null) {
+    const blank = schema.rows.filter(r => !str(r[schema.category!])).length
+    if (blank) assumptions.push(`${blank.toLocaleString("es-MX")} filas no dicen el tipo de elección; se agrupan como «Sin especificar».`)
+  }
+  if (schema.kind === "electoral-panel") assumptions.push("Cada unidad aparece en varias elecciones: se puede ver su evolución y el cambio frente a la elección anterior.")
+  return { summary: schema.summary, groups, assumptions }
+}

@@ -1,12 +1,16 @@
 /** Importer tests: run with `npm run test:import`. Reads the fixtures with the same parser the admin page uses. */
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { readWorkbook, parseCsv } from "@/lib/read-spreadsheet"
 import { importSurvey, looksLikePoll } from "@/lib/survey-import"
 import { importDataset, latest } from "@/lib/dataset-import"
-import { understand, pctOf, labelOf, yearOf } from "@/lib/dataset-schema"
+import { understand, pctOf, labelOf, yearOf, turnoutOf, unionParts, electionReading } from "@/lib/dataset-schema"
+import { seriesStats, crossStats, standing, fmtNum, fmtPts } from "@/lib/stats"
+import { unitOf, topicOf } from "@/lib/dataset-import"
 import type { Block } from "@/content/types"
 import { interpret, labelFromVerbatims, repairMojibake, fileNameHints } from "@/lib/survey-interpreter"
 import { buildCompletionBook } from "@/lib/codebook-template"
+import { readDocx } from "@/lib/docx"
+import { parseQuestionnaire, matchQuestionnaire } from "@/lib/questionnaire"
 
 let failed = 0
 const ok = (cond: unknown, msg: string) => { console.log(`${cond ? "  ✓" : "  ✗"} ${msg}`); if (!cond) failed++ }
@@ -118,7 +122,8 @@ console.log("\n7) Parser CSV")
 }
 
 console.log("\n8) Entender el archivo · elecciones municipales de Alemania (GERDA, 98,330 filas)")
-{
+if (!existsSync("test/fixtures/municipal_unharm.xlsx")) ok(false, "falta test/fixtures/municipal_unharm.xlsx (GERDA sin armonizar, 98,330 filas); agréguelo para correr esta sección")
+else {
   const s = understand(read("municipal_unharm.xlsx"))!
   const role = (n: string) => s.columns.find(c => c.name === n)?.role
   ok(s.kind === "electoral-panel" && s.country === "DE", `electoral panel in Germany (got ${s.kind}, ${s.country})`)
@@ -249,6 +254,80 @@ console.log("\n13) Piezas del intérprete")
   ok(labelFromVerbatims(["Basura en las calles", "recolección de basura", "basura", "luz"]) === "Basura", "shared word → label")
   const small = interpret({ sheet: "x", data: [["id", "q1"], [1, 1], [2, 2]] })
   ok(small.respondents === 2, "tiny sheets don't crash")
+}
+
+console.log("\n14) Cuestionario Word (.docx) como libro de códigos")
+{
+  const d = readFileSync("test/fixtures/prueba-cuestionario.docx")
+  const q = parseQuestionnaire(await readDocx(d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) as ArrayBuffer), "prueba-cuestionario.docx")
+  const unit = (k: string) => q.units.find(u => u.key === k)
+  ok(q.units.filter(u => u.kind === "numbered").length === 7, `7 numbered questions (got ${q.units.filter(u => u.kind === "numbered").length})`)
+  ok(q.outlet === "El Sol de Prueba" && q.method === "Telefónica", `outlet and method from the introduction (got ${q.outlet}, ${q.method})`)
+  ok(unit("1")?.open === true, "«(ANOTAR) ____» → open answer")
+  ok(unit("2")?.options.map(o => o.label).join() === "Aprueba,Desaprueba,NS/NC", "options on one line, split by tabs")
+  ok(unit("4")?.items.join() === "El gobernador,Los diputados locales,La policía estatal" && unit("4")?.options.length === 3, "battery from «a. …» lines + legend codes")
+  ok(unit("6")?.items.length === 4 && unit("6")?.options[0].label === "Positiva", "battery listed with Word numbering and answer boxes")
+  ok(unit("5")?.options.find(o => o.label === "Otro")?.code === "5" && unit("5")?.options.find(o => o.label === "NS/NC")?.code === "99", "legend «4=Otro» that repeats option 4 → 5; 99 stays 99")
+  ok(unit("D")?.options.map(o => o.label).join() === "Masculino,Femenino" && unit("D")?.text === "Sexo", "«1) Masculino 2) Femenino» under D. SEXO")
+  ok(unit("B")?.options[0].label === "Sí tiene" && !unit("B")?.text.startsWith("FILTRO"), "instructions (>>> CONTINUAR, FILTRO) stripped")
+  ok(unit("E")?.options.length === 6 && unit("E")?.options[3].label === "Preparatoria", "two options per line in columns")
+
+  const F = "prueba-BASE_TEL_SLP_SEP2026.xlsx"
+  const sheets = read(F)
+  const m = matchQuestionnaire(q, interpret(sheets[0], { fileName: F }))
+  ok(m.rows.filter(r => r.columns.length).every(r => r.status !== "sin pareja") && m.rows.some(r => r.columns.join() === "P4A,P4B,P4C"), "every question paired; P4A–C as one battery")
+  const r = importSurvey(sheets, {}, F, q)
+  const b = (id: string) => r.poll?.sections.flatMap(s => s.blocks).find(x => x.id === id)
+  const p2 = b("p2")
+  ok(p2?.kind === "split" && p2.question.startsWith("¿Usted aprueba") && !p2.pending && p2.rows.map(x => `${x.label}:${x.tone}`).join() === "Aprueba:a,Desaprueba:b,NS/NC:neutral", "labels and wording from the questionnaire; NS/NC grey")
+  const p6 = b("p6")
+  ok(p6?.kind === "balance" && p6.rows.length === 4 && p6.posLabel === "Positiva", "positive/negative battery → diverging balance chart")
+  const p4 = b("p4")
+  ok(p4?.kind === "stack" && p4.rows[0].label === "El gobernador", "Mucho/Poco/Nada battery stays stacked, items named")
+  const p5 = b("p5")
+  ok(p5?.kind === "dist" && p5.rows.map(x => x.label).slice(-2).join() === "Otro,NS/NC", `candidates first, Otro and NS/NC last (got ${p5?.kind === "dist" ? p5.rows.map(x => x.label).join() : ""})`)
+  ok(r.poll?.ficha.find(f => f.label === "Publicación")?.value?.startsWith("El Sol de Prueba"), "source outlet from the questionnaire")
+  const prof = b("perfil")
+  ok(prof?.kind === "profile" && prof.panels.find(p => p.title === "Sexo")?.rows[0].label === "Masculino", "SEXO labels from the questionnaire (not the INEGI guess)")
+  ok(r.match?.matched === r.match?.total && r.issues.some(i => i.where === "Cuestionario"), "match reported")
+  ok(r.reading!.pending.every(p => !/Texto de/.test(p)), "no question left without wording")
+}
+
+console.log("\n15) Estadísticas y lectura de tablas")
+{
+  const st = seriesStats([100, null, 110, 121], ["2000", "2001", "2002", "2003"])!
+  ok(st.n === 3 && st.first.v === 100 && st.last.col === "2003" && Math.abs(st.change - 21) < 1e-9, "series: gaps skipped, first/last/change")
+  ok(Math.abs(st.cagr! - 0.0656) < 0.001, `CAGR over 3 years (got ${st.cagr})`)
+  ok(st.max.col === "2003" && st.rise?.col === "2003" && st.fall === null && st.r2! > 0.9, `max, largest rise, trend fit (R² ${st.r2?.toFixed(3)})`)
+  const cs = crossStats([{ label: "a", value: 1 }, { label: "b", value: 2 }, { label: "c", value: 3 }, { label: "d", value: 10 }])!
+  ok(cs.median === 2.5 && cs.max.label === "d" && cs.n === 4, "cross-section median and max")
+  const sd = standing([{ label: "a", value: 1 }, { label: "b", value: 2 }, { label: "c", value: 3 }], "b")!
+  ok(sd.rank === 2 && sd.percentile === 0.5, "standing: rank and percentile")
+  ok(fmtNum(131946900) === "131.95 millones" && fmtNum(-85591) === "\u221285,591" && fmtPts(-3.24) === "\u22123.2 pts.", "Mexican number formatting")
+  ok(unitOf("GDP growth (annual %)") === "annual %" && unitOf("Population, total") === undefined, "unit from the indicator name")
+  ok(topicOf("SP.POP.TOTL") === "Población" && topicOf("NY.GDP.MKTP.CD") === "Cuentas nacionales" && topicOf("GOV_WGI_CC_EST") === "Gobernanza", "World Bank topics from codes")
+
+  // One country, one row per indicator (API_MEX_…): rows are indicators, not countries.
+  const head = ["Country Name", "Country Code", "Indicator Name", "Indicator Code", "2020", "2021", "2022"]
+  const ind = importDataset([{ sheet: "Data", data: [head,
+    ["Mexico", "MEX", "Population, total", "SP.POP.TOTL", 126e6, 127e6, 128e6],
+    ["Mexico", "MEX", "GDP growth (annual %)", "NY.GDP.MKTP.KD.ZG", -8.4, 5.7, 3.9],
+    ["Mexico", "MEX", "Unemployment, total (% of total labor force)", "SL.UEM.TOTL.ZS", 4.4, 4.1, 3.3]] }]).dataset
+  ok(ind?.kind === "indicators" && ind.entity === "Mexico" && ind.rows.length === 3, "indicator table recognised")
+  ok(ind?.rows[1].unit === "annual %" && ind.rows[1].topic === "Cuentas nacionales" && ind.rows[0].code === "SP.POP.TOTL", "each indicator keeps its unit, topic and code")
+  ok(/3 indicadores/.test(ind?.reading.summary ?? ""), "reading summary")
+  const pop = importDataset(read("worldbank-poblacion.xls")).dataset
+  ok(pop?.kind === "entities" && pop.reading.assumptions.some(a => /Regiones y grupos/.test(a)), "country table keeps its ranking, with aggregates explained")
+
+  // Elections: turnout as 0–1 read per value; union parties.
+  const sc = understand(read("prueba-municipal-mx.csv"))!
+  const rd = electionReading(sc)
+  ok(rd.groups.some(g => g.title === "Partidos") && rd.summary.length > 20, "election reading groups")
+  const fake = { ...sc, columns: [{ index: 0, name: "turnout", role: "turnout" as const, numeric: 1, distinct: 2, binary: false, fraction: false, filled: 1, reason: "" }] }
+  ok(turnoutOf(fake, [0.8]) === 80 && turnoutOf(fake, [62.9]) === 62.9, "turnout 0.8 → 80%, 62.9 stays 62.9%")
+  const de = understand([{ sheet: "x", data: [["ags", "ags_name", "election_year", "cdu_csu", "cdu", "csu", "spd"], ["11000000", "Berlin", 2021, 0.18, 0.18, null, 0.21], ["09162000", "München", 2021, 0.3, null, 0.3, 0.2], ["11000000", "Berlin", 2016, 0.17, 0.17, null, 0.22]] }])!
+  const partsIdx = unionParts(de.columns)
+  ok([...partsIdx].map(i => de.columns[i].name).sort().join() === "cdu,csu", "CDU and CSU are parts of CDU/CSU (not shown twice)")
 }
 
 console.log(failed ? `\n${failed} FAILED\n` : "\nAll import tests passed.\n")

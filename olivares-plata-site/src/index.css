@@ -34,12 +34,14 @@
   --color-pan: #1D4E9E;
   --color-pri: #D9272E;
   --color-pvem: #3FA535;
+  --color-prd: #FFD23F;
   --color-pt: #E9B600;
   --color-mc: #E8620E;
   --color-morena: #7A1E2E;
   --color-otro: #9AA0A6;
   --color-nosabe: #C4C8D0;
   --color-ninguno: #6B7180;
+  --color-nulo: #8A8F99;
 }
 
 /* One committed look (SHAPE.md): light body, navy frame. No theme flip. */

@@ -52,7 +52,7 @@ export type Reading = {
 }
 
 export type Codebook = Map<string, Map<string, string>>                    // column → code → label
-export type QuestionPlan = Map<string, { question?: string; section?: string; type?: string }>
+export type QuestionPlan = Map<string, { question?: string; section?: string; type?: string; group?: string }>
 
 /* ---------------- helpers ---------------- */
 
