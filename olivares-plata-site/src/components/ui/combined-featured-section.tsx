@@ -1,8 +1,8 @@
 import * as React from "react"
 import { Link } from "react-router-dom"
-import { Activity, ArrowRight, GalleryVerticalEnd, MapPin, Newspaper, Table2 } from "lucide-react"
+import { Activity, ArrowRight, GalleryVerticalEnd, MapPin, Newspaper, Pause, Play, Table2 } from "lucide-react"
 import DottedMap from "dotted-map/without-countries"
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid } from "recharts"
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList } from "recharts"
 import * as RechartsPrimitive from "recharts"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
@@ -33,7 +33,7 @@ export default function CombinedFeaturedSection() {
     <section className="bg-surface py-20 md:py-24">
       <div className="mx-auto mb-10 grid max-w-[1180px] gap-3 px-5">
         <span className="font-mono text-xs uppercase tracking-[.18em] text-navy">En la práctica</span>
-        <h2 className="m-0 max-w-[24ch] text-balance text-3xl font-semibold leading-tight tracking-[-.01em] md:text-4xl">Del levantamiento a la nota publicada.</h2>
+        <h2 className="m-0 max-w-[24ch] text-balance text-3xl font-semibold leading-tight tracking-[-.01em] md:text-4xl">Así se ve un estudio publicado.</h2>
       </div>
       <div className="mx-auto grid max-w-[1180px] grid-cols-1 px-5 md:grid-cols-2 md:grid-rows-[auto_auto]">
 
@@ -49,10 +49,10 @@ export default function CombinedFeaturedSection() {
           </h3>
 
           <div className="relative mt-6">
-            <div style={{ left: `${(TOLUCA.x / W) * 100}%`, top: `${(TOLUCA.y / H) * 100}%` }} className="absolute z-10 flex -translate-x-1/2 translate-y-3 whitespace-nowrap items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink shadow-[0_6px_18px_-8px_rgba(14,20,51,.35)]">
+            <div style={{ left: `${(TOLUCA.x / W) * 100}%`, top: `${(TOLUCA.y / H) * 100}%` }} className="absolute z-10 flex -translate-x-1/2 translate-y-6 whitespace-nowrap items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink shadow-[0_6px_18px_-8px_rgba(14,20,51,.35)]">
               <MapPin className="size-3.5 text-navy" /> Oficina en Toluca, Estado de México
             </div>
-            <Map />
+            <MexicoMap />
           </div>
         </div>
 
@@ -80,7 +80,7 @@ export default function CombinedFeaturedSection() {
           </div>
           <h3 className="m-0 text-xl font-normal leading-snug text-ink">
             La ventaja depende de la candidatura.{" "}
-            <span className="text-ink-soft">Colosio Riojas frente a tres posibles abanderadas y abanderados de Morena, en puntos porcentuales.</span>
+            <span className="text-ink-soft">Colosio Riojas frente a tres posibles candidaturas de Morena. Cada par es un careo distinto, no una serie en el tiempo.</span>
           </h3>
           <MonitoringChart />
         </div>
@@ -110,7 +110,7 @@ export default function CombinedFeaturedSection() {
 // ----------------- Feature Card Component -------------------
 function FeatureCard({ to, icon, title, subtitle, description }: { to: string; icon: React.ReactNode; title: string; subtitle: string; description: string }) {
   return (
-    <Link to={to} className="group relative flex min-h-64 flex-col gap-3 border border-line bg-background p-6 text-ink no-underline transition-colors hover:bg-surface md:border-l-0 [&+&]:max-sm:border-t-0 sm:[&+&]:border-l-0">
+    <Link to={to} className="group relative flex min-h-56 flex-col gap-3 pb-36 md:pb-6 border border-line bg-background p-6 text-ink no-underline transition-colors hover:bg-surface md:border-l-0 [&+&]:max-sm:border-t-0 sm:[&+&]:border-l-0">
       <div className="flex items-center gap-4">
         <div className="grid gap-4">
           <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-[.12em] text-ink-soft">
@@ -155,13 +155,15 @@ const map = new DottedMap({ map: mexicoDots as never })
 for (const s of STATES) map.addPin({ lat: s.lat, lng: s.lng, svgOptions: { color: "#F2CF3A", radius: 0.9 } })
 const points = map.getPoints() as { x: number; y: number; svgOptions?: { color?: string; radius?: number } }[]
 const W = map.image.width, H = map.image.height
+const PIN_NAMES = new Map(points.filter(p => p.svgOptions).map((p, i) => [`${p.x},${p.y}`, STATES[i]?.name ?? ""]))
 const TOLUCA = points.filter(p => p.svgOptions).at(-1) ?? { x: W / 2, y: H / 2 }
 
-const Map = () => (
+const MexicoMap = () => (
   <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full text-navy/45" role="img" aria-label={`Mapa de México con ${STATES.length} estados marcados`}>
     {points.map((point, i) =>
       point.svgOptions ? (
         <g key={i} className="map-pin" style={{ "--d": `${i % 7 * 140}ms` } as React.CSSProperties}>
+          <title>{PIN_NAMES.get(`${point.x},${point.y}`)}</title>
           <circle cx={point.x} cy={point.y} r={1.9} className="fill-none stroke-navy" strokeWidth={0.28} />
           <circle cx={point.x} cy={point.y} r={point.svgOptions.radius} fill={point.svgOptions.color} />
         </g>
@@ -178,34 +180,30 @@ const chartData = careos.map(p => {
   return { careo: `${p.title}: ${morena?.label ?? ""}`, short: morena?.label.split(" ").slice(-1)[0] ?? p.title, mc: val(p.rows, "Luis D. Colosio Riojas") ?? 0, morena: morena?.value ?? 0 }
 })
 
+// Party colours by convention (same as the Encuestas pages): MC orange, Morena maroon.
 const chartConfig = {
-  mc: { label: "Colosio Riojas (MC)", color: "#2E3A9C" },
-  morena: { label: "Candidatura de Morena", color: "#EE9336" },
+  mc: { label: "Luis D. Colosio Riojas (MC)", color: "#E8620E" },
+  morena: { label: "Candidatura de Morena", color: "#7A1E2E" },
 } satisfies ChartConfig
 
 function MonitoringChart() {
   const reduce = usePrefersReducedMotion()
+  const pct = (v: unknown) => `${v}%`
   return (
     <figure className="m-0 grid gap-3">
       <ChartContainer className="aspect-auto h-60" config={chartConfig}>
-        <AreaChart data={chartData} margin={{ top: 16, right: 12, bottom: 0, left: 12 }}>
-          <defs>
-            <linearGradient id="fillMc" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-mc)" stopOpacity={0.5} />
-              <stop offset="75%" stopColor="var(--color-mc)" stopOpacity={0.04} />
-            </linearGradient>
-            <linearGradient id="fillMorena" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-morena)" stopOpacity={0.55} />
-              <stop offset="75%" stopColor="var(--color-morena)" stopOpacity={0.04} />
-            </linearGradient>
-          </defs>
-          <XAxis dataKey="short" tickLine={false} axisLine={false} tick={{ fontSize: 12, fill: "#545C7A" }} interval={0} padding={{ left: 8, right: 8 }} />
+        <BarChart data={chartData} margin={{ top: 22, right: 4, bottom: 0, left: 4 }} barCategoryGap="22%" barGap={4}>
+          <XAxis dataKey="short" tickLine={false} axisLine={{ stroke: "rgba(14,20,51,.24)" }} tick={{ fontSize: 12, fill: "#545C7A" }} interval={0} tickFormatter={(v: string) => `vs. ${v}`} />
           <YAxis hide domain={[0, 36]} />
           <CartesianGrid vertical={false} horizontal={false} />
-          <ChartTooltip cursor={false} content={<ChartTooltipContent labelKey="careo" unit="%" />} />
-          <Area isAnimationActive={!reduce} strokeWidth={2} dataKey="morena" type="linear" fill="url(#fillMorena)" stroke="var(--color-morena)" dot={{ r: 3, strokeWidth: 0, fill: "var(--color-morena)" }} label={{ position: "bottom", offset: 10, fontSize: 12, fontWeight: 600, fill: "#B4610F", formatter: (v: unknown) => `${v}%` }} />
-          <Area isAnimationActive={!reduce} strokeWidth={2} dataKey="mc" type="linear" fill="url(#fillMc)" stroke="var(--color-mc)" dot={{ r: 3, strokeWidth: 0, fill: "var(--color-mc)" }} label={{ position: "top", offset: 10, fontSize: 12, fontWeight: 600, fill: "#2E3A9C", formatter: (v: unknown) => `${v}%` }} />
-        </AreaChart>
+          <ChartTooltip cursor={{ fill: "rgba(14,20,51,.05)" }} content={<ChartTooltipContent labelKey="careo" unit="%" />} />
+          <Bar isAnimationActive={!reduce} animationDuration={900} dataKey="mc" fill="var(--color-mc)" radius={[2, 2, 0, 0]}>
+            <LabelList dataKey="mc" position="top" offset={6} fontSize={11} fontWeight={600} fill="#0E1433" formatter={pct} />
+          </Bar>
+          <Bar isAnimationActive={!reduce} animationDuration={900} animationBegin={150} dataKey="morena" fill="var(--color-morena)" radius={[2, 2, 0, 0]}>
+            <LabelList dataKey="morena" position="top" offset={6} fontSize={11} fontWeight={600} fill="#0E1433" formatter={pct} />
+          </Bar>
+        </BarChart>
       </ChartContainer>
       <figcaption className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-soft">
         {Object.entries(chartConfig).map(([k, c]) => <span key={k} className="flex items-center gap-2"><i className="inline-block size-2.5" style={{ background: c.color }} />{c.label}</span>)}
@@ -250,6 +248,8 @@ function FeaturedMessageCard() {
   const ref = React.useRef<HTMLDivElement>(null)
   const [tick, setTick] = React.useState(VISIBLE - 1)
   const [inView, setInView] = React.useState(false)
+  const [paused, setPaused] = React.useState(false)   // button
+  const [holding, setHolding] = React.useState(false) // hover / keyboard focus
 
   React.useEffect(() => {
     const el = ref.current; if (!el || typeof IntersectionObserver === "undefined") return
@@ -258,22 +258,30 @@ function FeaturedMessageCard() {
   }, [])
 
   React.useEffect(() => {
-    if (reduce || !inView || messages.length <= VISIBLE) return
+    if (reduce || !inView || paused || holding || messages.length <= VISIBLE) return
     const t = window.setInterval(() => setTick(t => t + 1), 2600)
     return () => window.clearInterval(t)
-  }, [reduce, inView])
+  }, [reduce, inView, paused, holding])
 
   // Newest on top: the entering card scales up, the rest slide down one row.
   const shown = Array.from({ length: Math.min(VISIBLE, messages.length) }, (_, i) => ({ ...messages[(tick - i) % messages.length], key: tick - i }))
 
   return (
-    <div ref={ref} className="relative w-full max-w-md overflow-hidden [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]" aria-live="off">
+    <div ref={ref} className="relative grid w-full max-w-md gap-2"
+      onMouseEnter={() => setHolding(true)} onMouseLeave={() => setHolding(false)}
+      onFocus={() => setHolding(true)} onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setHolding(false) }}>
+      {!reduce && messages.length > VISIBLE && (
+        <button type="button" onClick={() => setPaused(p => !p)} aria-pressed={paused}
+          className="flex items-center gap-1.5 justify-self-end border border-line bg-surface px-2 py-1 font-mono text-[11px] uppercase tracking-[.08em] text-ink-soft hover:text-ink">
+          {paused ? <Play className="size-3" /> : <Pause className="size-3" />}{paused ? "Reanudar" : "Pausar"}
+        </button>)}
+      <div className="overflow-hidden [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]" aria-live="off">
       <ul className="m-0 grid list-none gap-2.5 p-0">
         {shown.map((msg, i) => (
           <li key={msg.key} className={cn("flex gap-3 border border-line bg-surface p-3 shadow-[0_8px_20px_-14px_rgba(14,20,51,.45)]", i === 0 && !reduce && "animate-scaleUp")}>
             <span aria-hidden className={cn("mt-0.5 size-8 shrink-0", msg.color)} />
             <div className="grid min-w-0 gap-0.5">
-              <div className="flex items-baseline justify-between gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <p className="m-0 text-sm font-semibold text-ink">{msg.title}</p>
                 <span className="shrink-0 font-mono text-[11px] uppercase tracking-[.06em] text-ink-soft">{msg.time}</span>
               </div>
@@ -282,6 +290,7 @@ function FeaturedMessageCard() {
           </li>
         ))}
       </ul>
+      </div>
     </div>
   )
 }

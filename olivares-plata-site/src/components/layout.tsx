@@ -6,8 +6,14 @@ import { LogoMark } from "@/components/logo"
 export const ADDRESS = "San Juan 201, Plazas de San Buenaventura, 50110 Toluca de Lerdo, Méx."
 
 export function Layout() {
-  const { pathname } = useLocation()
-  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  const { pathname, hash, key } = useLocation()
+  // New page → top; a #section link (e.g. /practicas#estrategia) → that section, also when already on the page.
+  useEffect(() => {
+    if (!hash) { window.scrollTo(0, 0); return }
+    const id = decodeURIComponent(hash.slice(1))
+    const go = () => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })
+    const t = window.setTimeout(go, 60); return () => window.clearTimeout(t)
+  }, [pathname, hash, key])
   return (
     <div className="min-h-screen overflow-x-clip">
       <SiteNav />
