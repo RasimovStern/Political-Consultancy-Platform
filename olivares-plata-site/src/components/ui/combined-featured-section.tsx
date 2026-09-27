@@ -1,7 +1,6 @@
 import * as React from "react"
 import { Link } from "react-router-dom"
-import { Activity, ArrowRight, GalleryVerticalEnd, MapPin, Newspaper, Pause, Play, Table2 } from "lucide-react"
-import DottedMap from "dotted-map/without-countries"
+import { Activity, ArrowRight, GalleryVerticalEnd, Newspaper, Pause, Play, Table2 } from "lucide-react"
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, LabelList } from "recharts"
 import * as RechartsPrimitive from "recharts"
 import { Card } from "@/components/ui/card"
@@ -9,10 +8,9 @@ import { cn } from "@/lib/utils"
 import { LogoMark } from "@/components/logo"
 import { SONORA_2026_07 } from "@/content/sonora-2026-07"
 import type { Block } from "@/content/types"
-import mexicoDots from "@/content/generated/mexico-dots.json"
 
 /*
- * Prácticas · "En la práctica": four cells in a 2×2 grid (map · featured study · chart · two links).
+ * Prácticas · "En la práctica": featured study and chart side by side, then two link cards.
  * Structure and motion follow the combined-featured-section template; every figure comes from
  * the published Sonora poll (src/content/sonora-2026-07.ts), nothing is invented here.
  */
@@ -35,29 +33,10 @@ export default function CombinedFeaturedSection() {
         <span className="font-mono text-xs uppercase tracking-[.18em] text-navy">En la práctica</span>
         <h2 className="m-0 max-w-[24ch] text-balance text-3xl font-semibold leading-tight tracking-[-.01em] md:text-4xl">Así se ve un estudio publicado.</h2>
       </div>
-      <div className="mx-auto grid max-w-[1180px] grid-cols-1 px-5 md:grid-cols-2 md:grid-rows-[auto_auto]">
+      <div className="mx-auto grid max-w-[1180px] grid-cols-1 px-5 md:grid-cols-2">
 
-        {/* 1. MAP - Top Left */}
-        <div className="relative overflow-hidden border border-line bg-muted p-6">
-          <div className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-[.12em] text-ink-soft">
-            <MapPin className="size-4 text-navy" />
-            Cobertura
-          </div>
-          <h3 className="m-0 text-xl font-normal leading-snug text-ink">
-            Estudios en {STATES.length} estados.{" "}
-            <span className="text-ink-soft">{listEs(STATES.map(s => s.name))}.</span>
-          </h3>
-
-          <div className="relative mt-6">
-            <div style={{ left: `${(TOLUCA.x / W) * 100}%`, top: `${(TOLUCA.y / H) * 100}%` }} className="absolute z-10 flex -translate-x-1/2 translate-y-6 whitespace-nowrap items-center gap-2 rounded-md border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink shadow-[0_6px_18px_-8px_rgba(14,20,51,.35)]">
-              <MapPin className="size-3.5 text-navy" /> Oficina en Toluca, Estado de México
-            </div>
-            <MexicoMap />
-          </div>
-        </div>
-
-        {/* 2. FEATURED CASE STUDY BLOCK - Top Right */}
-        <div className="flex flex-col justify-between gap-6 border border-line bg-surface p-6 md:border-l-0">
+        {/* 1. FEATURED CASE STUDY - Top Left */}
+        <div className="flex flex-col justify-between gap-6 border border-line bg-surface p-6">
           <div className="grid gap-2">
             <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-[.12em] text-ink-soft">
               <GalleryVerticalEnd className="size-4 text-navy" /> {featuredCasestudy.tags}
@@ -72,8 +51,8 @@ export default function CombinedFeaturedSection() {
           </div>
         </div>
 
-        {/* 3. CHART - Bottom Left */}
-        <div className="space-y-4 border border-line bg-muted p-6 md:border-t-0">
+        {/* 2. CHART - Top Right */}
+        <div className="space-y-4 border border-t-0 border-line bg-surface p-6 md:border-t md:border-l-0">
           <div className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-[.12em] text-ink-soft">
             <Activity className="size-4 text-navy" />
             Careos · Sonora
@@ -85,8 +64,8 @@ export default function CombinedFeaturedSection() {
           <MonitoringChart />
         </div>
 
-        {/* 4. ALL FEATURE CARDS - Bottom Right */}
-        <div className="grid sm:grid-cols-2 md:border-t-0">
+        {/* 3. FEATURE CARDS - full width below */}
+        <div className="grid sm:grid-cols-2 md:col-span-2">
           <FeatureCard
             to="/encuestas"
             icon={<Table2 className="size-4 text-navy" />}
@@ -110,7 +89,7 @@ export default function CombinedFeaturedSection() {
 // ----------------- Feature Card Component -------------------
 function FeatureCard({ to, icon, title, subtitle, description }: { to: string; icon: React.ReactNode; title: string; subtitle: string; description: string }) {
   return (
-    <Link to={to} className="group relative flex min-h-56 flex-col gap-3 pb-36 md:pb-6 border border-line bg-background p-6 text-ink no-underline transition-colors hover:bg-surface md:border-l-0 [&+&]:max-sm:border-t-0 sm:[&+&]:border-l-0">
+    <Link to={to} className="group relative flex min-h-48 flex-col gap-3 border border-t-0 border-line bg-background p-6 pb-36 text-ink no-underline transition-colors hover:bg-surface md:min-h-40 md:pb-6 md:pr-48 sm:[&+&]:border-l-0">
       <div className="flex items-center gap-4">
         <div className="grid gap-4">
           <span className="flex items-center gap-2 font-mono text-xs uppercase tracking-[.12em] text-ink-soft">
@@ -139,39 +118,6 @@ function FeatureCard({ to, icon, title, subtitle, description }: { to: string; i
     </Link>
   )
 }
-
-// ----------------- Map -------------------
-// Capitals of the states with published or scheduled studies (src/content/polls.ts).
-const STATES = [
-  { name: "Sonora", lat: 29.07, lng: -110.96 },
-  { name: "Sinaloa", lat: 24.8, lng: -107.39 },
-  { name: "Durango", lat: 24.02, lng: -104.67 },
-  { name: "Michoacán", lat: 19.7, lng: -101.19 },
-  { name: "Estado de México", lat: 19.29, lng: -99.66 },
-]
-const listEs = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`)
-
-const map = new DottedMap({ map: mexicoDots as never })
-for (const s of STATES) map.addPin({ lat: s.lat, lng: s.lng, svgOptions: { color: "#F2CF3A", radius: 0.9 } })
-const points = map.getPoints() as { x: number; y: number; svgOptions?: { color?: string; radius?: number } }[]
-const W = map.image.width, H = map.image.height
-const PIN_NAMES = new Map(points.filter(p => p.svgOptions).map((p, i) => [`${p.x},${p.y}`, STATES[i]?.name ?? ""]))
-const TOLUCA = points.filter(p => p.svgOptions).at(-1) ?? { x: W / 2, y: H / 2 }
-
-const MexicoMap = () => (
-  <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full text-navy/45" role="img" aria-label={`Mapa de México con ${STATES.length} estados marcados`}>
-    {points.map((point, i) =>
-      point.svgOptions ? (
-        <g key={i} className="map-pin" style={{ "--d": `${i % 7 * 140}ms` } as React.CSSProperties}>
-          <title>{PIN_NAMES.get(`${point.x},${point.y}`)}</title>
-          <circle cx={point.x} cy={point.y} r={1.9} className="fill-none stroke-navy" strokeWidth={0.28} />
-          <circle cx={point.x} cy={point.y} r={point.svgOptions.radius} fill={point.svgOptions.color} />
-        </g>
-      ) : (
-        <circle key={i} cx={point.x} cy={point.y} r={0.24} fill="currentColor" />
-      ))}
-  </svg>
-)
 
 // ----------------- Chart -------------------
 const careos = block("careos", "careos")?.panels ?? []

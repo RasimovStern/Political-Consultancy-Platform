@@ -30,7 +30,7 @@ Spanish slugs throughout. React Router, static hosting with SPA fallback.
 - **Hero on every page.** The full-resolution data-viz background from the Figma (1280×831), parallax at about 40% of scroll speed, a navy gradient at the bottom so white text always passes 4.5:1. The page title is centred, as in the Figma. Inicio gets the full-height hero; inner pages get a **compact hero (about 44vh)**, so content starts in the first screen.
 - **Logo top-left**: navy ring, gold half-disc, "OLIVARES PLATA" and the tagline. The tagline hides once the nav turns solid.
 - **Nav top-right**: Contactar · Prácticas · Nosotros · Media ▾ (Artículos, Entrevistas) · Administración. It's transparent over the hero, then solid navy with blur past the hero's bottom edge. The current page gets a 2px gold underline. On phones it becomes a full-screen navy sheet with large links.
-- **Footer (navy)**: logo, address, the same links, "© Olivares Plata Consultores, S.A. de C.V.", and a privacy notice link (*Aviso de privacidad*, legally expected in Mexico under the LFPDPPP once the contact form collects personal data).
+- **Footer (navy)**: logo, tagline, the same links, "© Olivares Plata Consultores, S.A. de C.V.", and a privacy notice link (*Aviso de privacidad*, legally expected in Mexico under the LFPDPPP once the contact form collects personal data).
 
 ## Visual world below the hero
 
@@ -101,7 +101,7 @@ Keeps the parallax feature component, now integrated: three rows (Encuestas y es
 
 ### Contacto
 Follows the Figma: firm details on the left, form on the right.
-- **Left**: "OLIVARES PLATA Y CONSULTORES", the address (San Juan 201, Plazas de San Buenaventura, 50110 Toluca de Lerdo, Méx.), phone and email as selectable text with copy buttons, and "Ver en Google Maps" as a link out (no embedded map iframe, so it loads fast and needs no cookie notice).
+- **Left**: "OLIVARES PLATA Y CONSULTORES" and one line inviting a message. No address, phone, email or map (client decision).
 - **Form** (the Figma's 3 inputs + textarea + buttons): Nombre, Correo, Organización (optional), Mensaje. Validation and errors in Spanish ("Escriba un correo válido"), a privacy-notice checkbox, and a success state saying where the reply comes from.
 - Submission goes through a form service (Formspree or Netlify Forms) to their email. No backend to maintain.
 

@@ -8,11 +8,11 @@ import Lenis from '@studio-freight/lenis';
 
 type Props = {
   /** Far background image (moves the most). */
-  layer1Src?: string;
+  layer1Src: string;
   /** Mid image layer. */
-  layer2Src?: string;
+  layer2Src: string;
   /** Foreground image layer (moves the least). Should be a transparent cut-out. */
-  layer4Src?: string;
+  layer4Src: string;
   /** Layer 3: the title, sitting between the mid and foreground layers. */
   title?: ReactNode;
   /** What follows the header. Defaults to the Osmo demo icon. */
@@ -26,16 +26,8 @@ type Props = {
   className?: string;
 };
 
-// Original demo assets (21st.dev / Osmo): used when no props are passed.
-// The original demo used smooth scrolling: pass smoothScroll to reproduce it exactly.
-const DEMO = {
-  l1: 'https://cdn.21st.dev/assets/mirror/a4/a43f4eae3459c461345ee676f12d6e1ddca65e8a5279a5af00d475b17ff83aea.webp',
-  l2: 'https://cdn.21st.dev/assets/mirror/50/50ca6a0d36d2780bfcb469d6db7eaec0be7e0d2961ba69a63d2a1473b040338d.webp',
-  l4: 'https://cdn.21st.dev/assets/mirror/e1/e1c8137b5f971c3b3ec1a0f9e79b9c17018767005f844a10082b890472afecfb.webp',
-};
-
 export function ParallaxComponent({
-  layer1Src = DEMO.l1, layer2Src = DEMO.l2, layer4Src = DEMO.l4,
+  layer1Src, layer2Src, layer4Src,
   title = <h2 className="parallax__title">Parallax</h2>,
   children, smoothScroll = false, speeds = [70, 55, 40, 10], headerId, className = '',
 }: Props) {

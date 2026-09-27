@@ -9,8 +9,6 @@ import { isDraft } from "@/content/drafts"
 import type { Poll } from "@/content/types"
 import { date } from "@/lib/format"
 import { NotFound } from "@/pages/not-found"
-import { WikiCard } from "@/components/wiki-card"
-import { placeInfo } from "@/lib/wikipedia"
 
 export function PollDetailPage() {
   const { slug } = useParams()
@@ -79,9 +77,7 @@ export function PollBody({ poll, preview = false }: { poll: Poll; preview?: bool
                   className="inline-flex items-center justify-center gap-2 rounded-xl bg-navy px-4 py-3.5 text-[15px] font-semibold text-white no-underline">
                   <FileDown size={17} /> Descargar informe (PDF)
                 </a>
-              ) : (
-                <p className="m-0 flex items-center gap-2 border-b border-line pb-3 text-sm text-ink-soft"><FileDown size={16} /> Informe PDF: pendiente</p>
-              )}
+              ) : null}
               <section id="ficha" className="scroll-mt-24 rounded-2xl border border-line bg-surface p-5">
                 <h2 className="m-0 mb-3 text-base font-semibold">Ficha técnica</h2>
                 <dl className="m-0 grid gap-2.5">
@@ -111,8 +107,6 @@ export function PollBody({ poll, preview = false }: { poll: Poll; preview?: bool
               </nav>
             </>
           )}
-          {!poll.sample && !/^prueba/i.test(poll.state) && (
-            <WikiCard id={poll.state} compact heading={`Sobre ${poll.state}`} load={() => placeInfo(poll.state, { country: "MX" })} />)}
           {more.length > 0 && <p className="text-sm">Más de {poll.state}: {more.map(m => <Link key={m.slug} to={`/encuestas/${m.slug}`}>{m.title}</Link>)}</p>}
         </aside>
       </Container>

@@ -1,7 +1,7 @@
 # PRODUCT.md: Olivares Plata
 
 ## What it is
-Website for **Olivares Plata y Consultores, S.A. de C.V.**, a political consultancy in Toluca, Estado de México. Tagline: *política | opinión pública | comunicación*. They run public-opinion polls (state-level: Sinaloa, Michoacán, Durango, Edomex…), advise on political strategy and communication, and appear in national media (El Financiero/Bloomberg, La Crónica).
+Website for **Olivares Plata y Consultores, S.A. de C.V.**, a political consultancy in Mexico. Tagline: *política | opinión pública | comunicación*. They run public-opinion polls (state-level: Sinaloa, Michoacán, Durango, Edomex…), advise on political strategy and communication, and appear in national media (El Financiero/Bloomberg, La Crónica).
 
 This is a **rebuild of their existing site** (olivaresplata.com.mx). AtlasIntel (atlasintel.org) is a **reference for structure and behaviour only**: a poll archive that reads like a data product, a nav that changes state on scroll. Nothing of AtlasIntel's branding, copy, people or data is used.
 
@@ -9,7 +9,7 @@ This is a **rebuild of their existing site** (olivaresplata.com.mx). AtlasIntel 
 1. **Journalists and media**: need to find a poll fast, cite it correctly (date, sample, margin of error, method) and download the PDF.
 2. **General public**: read results without statistical training.
 3. **Political clients** (candidates, parties, campaign teams): judge whether this firm is credible enough to hire.
-4. **Government and institutions**: same credibility judgement, plus formal contact details and a real address.
+4. **Government and institutions**: same credibility judgement, plus a way to reach the firm.
 
 The shared need is **trust**. Every design choice should make the firm look rigorous, current and reachable.
 
@@ -36,7 +36,8 @@ The shared need is **trust**. Every design choice should make the firm look rigo
 ## Content truths
 - Language: **Spanish (Mexico)**. Use accents properly (Prácticas, Administración, Michoacán) even where the Figma omits them.
 - Every poll shows: state/region, fieldwork date, sample size (n), margin of error, method, and a PDF.
-- Office: San Juan 201, Plazas de San Buenaventura, 50110 Toluca de Lerdo, Méx.
+- No office address, phone or email on the site (client decision, 2026-09). Contact is the form only.
+- No outside services: no API calls, maps, Wikipedia or link lookups; fonts are bundled.
 - Media items link out to the original article or video.
 
 ## Anti-references
