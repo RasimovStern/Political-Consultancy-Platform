@@ -83,6 +83,9 @@ body { margin: 0; background: var(--color-ground); color: var(--color-ink); font
   .parallax__black-line-overflow { position: absolute; bottom: -1px; left: 0; z-index: 20; width: 100%; height: 2px; background: var(--parallax-bg); }
   .parallax__fade { position: absolute; bottom: 0; left: 0; z-index: 30; width: 100%; height: 20%; background: linear-gradient(to bottom, transparent, var(--parallax-bg)); }
   .parallax__content { position: relative; display: flex; min-height: 100svh; align-items: center; justify-content: center; padding: 10em 1em; }
+  /* Inicio: the poll list follows the hero directly; no full-screen block and no empty band before the next section. */
+  .home-parallax .parallax__content { z-index: 40; min-height: 0; padding: 1.5em 0 5em; }
+  @media (min-width: 48rem) { .home-parallax .parallax__content { padding-top: 2.5em; } }
   .osmo-icon-svg { position: relative; width: 8em; }
   .osmo-credits { position: fixed; bottom: 0; left: 0; z-index: 40; width: 100%; padding: 1.5em; text-align: center; }
   .osmo-credits__p { margin: 0; color: rgba(255,255,255,.5); font-size: .875rem; }

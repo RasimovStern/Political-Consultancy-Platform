@@ -184,13 +184,13 @@ export function MediosPage({ kind }: { kind: "articulos" | "entrevistas" }) {
         {items.length > 0 ? (
           <div className="grid gap-8 md:grid-cols-2">{items.map(p => <PressCard key={p.id} p={p} />)}</div>
         ) : (
-          <div className="grid gap-5 md:grid-cols-2">
-            {[1, 2].map(i => (
-              <div key={i} className="grid gap-3 rounded-2xl border border-dashed border-line-strong p-5 text-ink-soft">
-                <div className="grid aspect-video place-items-center rounded-xl bg-line"><Icon size={28} /></div>
-                <span className="text-sm">{kind === "articulos" ? "Aún no hay artículos publicados." : "Aún no hay entrevistas publicadas."}</span>
-              </div>))}
-            <Link to="/admin#medios" className="inline-flex w-fit items-center gap-1.5 text-sm font-medium text-navy md:col-span-2"><Plus size={15} />Agregar una nota desde Administración</Link>
+          <div className="grid justify-items-start gap-4 rounded-2xl border border-dashed border-line-strong p-8 text-ink-soft md:grid-cols-[auto_1fr] md:items-center md:gap-6">
+            <span className="grid size-14 place-items-center rounded-xl bg-line text-navy"><Icon size={26} /></span>
+            <div className="grid gap-1.5">
+              <p className="m-0 text-lg font-semibold text-ink">{kind === "articulos" ? "Aún no hay artículos publicados." : "Aún no hay entrevistas publicadas."}</p>
+              <p className="m-0 max-w-[60ch] text-[15px]">{kind === "articulos" ? "Aquí aparecerán las notas y columnas que citan los estudios de Olivares Plata, con enlace al medio original." : "Aquí aparecerán las entrevistas en radio, televisión y video, con enlace a la grabación original."}</p>
+              <Link to="/admin#medios" className="mt-1 inline-flex w-fit items-center gap-1.5 text-sm font-medium text-navy"><Plus size={15} />Agregar una nota desde Administración</Link>
+            </div>
           </div>
         )}
       </Container>
