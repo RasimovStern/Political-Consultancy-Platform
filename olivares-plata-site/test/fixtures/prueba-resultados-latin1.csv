@@ -1,0 +1,64 @@
+Sección;ID;Pregunta;Tipo;Panel;Base;Opción;Partido;%;Positiva;Negativa;Ns/Nc
+Preferencia electoral;partido;Si hoy hubiera elecciones para gobernador, ¿por cuál partido votaría usted?;;;;PAN;PAN;0.08;;;
+;partido;;;;;PRI;PRI;0.06;;;
+;partido;;;;;PVEM;PVEM;0.02;;;
+;partido;;;;;PT;PT;0.02;;;
+;partido;;;;;MC;MC;0.1;;;
+;partido;;;;;Morena;Morena;0.32;;;
+;partido;;;;;Otro;Otro;0.03;;;
+;partido;;;;;No sabe;No sabe;0.37;;;
+;careos;Si se le presentaran estas opciones, ¿por cuál votaría usted para gobernador de Sonora?;careos;Careo 1;;Antonio Astiazarán;PAN;15;;;
+;careos;;;Careo 1;;Ernesto Gándara;PRI;7;;;
+;careos;;;Careo 1;;Luis D. Colosio Riojas;MC;31;;;
+;careos;;;Careo 1;;Lorenia Valles;Morena;31;;;
+;careos;;;Careo 1;;No sabe;No sabe;7;;;
+;careos;;;Careo 1;;Ninguno;Ninguno;9;;;
+;careos;;;Careo 2;;Antonio Astiazarán;PAN;19;;;
+;careos;;;Careo 2;;Ernesto Gándara;PRI;7;;;
+;careos;;;Careo 2;;Luis D. Colosio Riojas;MC;30;;;
+;careos;;;Careo 2;;Javier Lamarque;Morena;27;;;
+;careos;;;Careo 2;;No sabe;No sabe;8;;;
+;careos;;;Careo 2;;Ninguno;Ninguno;9;;;
+;careos;;;Careo 3;;Antonio Astiazarán;PAN;19;;;
+;careos;;;Careo 3;;Ernesto Gándara;PRI;7;;;
+;careos;;;Careo 3;;Luis D. Colosio Riojas;MC;30;;;
+;careos;;;Careo 3;;Celida López;Morena;25;;;
+;careos;;;Careo 3;;No sabe;No sabe;9;;;
+;careos;;;Careo 3;;Ninguno;Ninguno;10;;;
+;rechazo;¿Por cuál partido nunca votaría?;rechazo;;;PAN;PAN;8;;;
+;rechazo;;;;;PRI;PRI;36;;;
+;rechazo;;;;;PVEM;PVEM;1;;;
+;rechazo;;;;;PT;PT;3;;;
+;rechazo;;;;;MC;MC;2;;;
+;rechazo;;;;;Morena;Morena;22;;;
+;rechazo;;;;;Otro;Otro;5;;;
+;rechazo;;;;;No sabe;No sabe;23;;;
+Candidaturas;morena;De las siguientes personas, ¿a quién escogería para la candidatura de Morena a gobernador?;;Todos;100% de la muestra;Lorenia Valles;;29;;;
+;morena;;;Todos;100% de la muestra;Javier Lamarque;;22;;;
+;morena;;;Todos;100% de la muestra;Celida López;;12;;;
+;morena;;;Todos;100% de la muestra;Ninguno;;24;;;
+;morena;;;Todos;100% de la muestra;No sabe;;14;;;
+;morena;;;Solo morenistas;26% de la muestra;Lorenia Valles;;39;;;
+;morena;;;Solo morenistas;26% de la muestra;Javier Lamarque;;31;;;
+;morena;;;Solo morenistas;26% de la muestra;Celida López;;11;;;
+;morena;;;Solo morenistas;26% de la muestra;Ninguno;;4;;;
+;morena;;;Solo morenistas;26% de la muestra;No sabe;;15;;;
+;opinion;¿Su opinión de? es positiva o negativa?;;;;Luis Donaldo Colosio Riojas;;;54;22;25
+;opinion;;;;;Lorenia Valles;;;34;18;48
+;opinion;;;;;Antonio Astiazarán;;;42;29;30
+;opinion;;;;;Ernesto Gándara;;;38;33;29
+;opinion;;;;;Javier Lamarque;;;31;26;43
+;opinion;;;;;Demian Zepeda;;;23;30;47
+;opinion;;;;;Celida López;;;26;40;35
+;opinion;;;;;Lilly Téllez;;;30;46;24
+Gobierno y contexto;aprobacion;¿Usted aprueba o desaprueba la forma de gobernar de Alfonso Durazo?;;;;Aprueba;;50;;;
+;aprobacion;;;;;Desaprueba;;50;;;
+;aprobacion;;;;;No sabe;;19;;;
+;coordinacion;En su opinión, ¿qué tan coordinados trabajan la presidenta Claudia Sheinbaum y el gobernador Alfonso Durazo?;;;;Muy / algo coordinados;;53;;;
+;coordinacion;;;;;Poco / nada coordinados;;34;;;
+;coordinacion;;;;;No sabe;;13;;;
+;continuidad;¿Usted qué prefiere: que siga gobernando Morena o que gobierne otro partido?;;;;Que siga Morena;;40;;;
+;continuidad;;;;;Que gobierne otro partido;;45;;;
+;continuidad;;;;;No sabe;;15;;;
+;programas;¿Usted o algún familiar recibe algún programa social del gobierno federal?;;;;Sí;;62;;;
+;programas;;;;;No;;38;;;

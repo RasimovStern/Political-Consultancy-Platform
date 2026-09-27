@@ -1,0 +1,178 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme {
+  /* Sharp system (critique 2026-09-26): press-room corners, not app-template pills. */
+  --radius-xs: 2px; --radius-sm: 2px; --radius-md: 2px; --radius-lg: 2px; --radius-xl: 2px; --radius-2xl: 2px; --radius-3xl: 2px;
+  --breakpoint-xs: 30rem;
+
+  /* shadcn token names, mapped to the Olivares Plata palette (used by navigation-menu-1). */
+  --color-background: #F3F4F8;
+  --color-popover: #FFFFFF;
+  --color-border: rgba(14,20,51,.14);
+  --color-accent: #ECEFF6;
+  --color-accent-foreground: #0E1433;
+  --color-muted: #ECEFF6;
+  --color-muted-foreground: #545C7A;
+  --color-ring: #2E3A9C;
+
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --color-night: #060A26;   /* hero ground, nav, footer */
+  --color-navy: #2E3A9C;    /* logo ring, primary */
+  --color-gold: #F2CF3A;    /* the one highlight: fills only, never text on light */
+  --color-signal: #EE9336;  /* rare data accent from the hero image */
+  --color-sky: #8EC5EA;     /* labels on dark */
+  --color-cream: #EEF1F6;
+  --color-ground: #F3F4F8;
+  --color-surface: #FFFFFF;
+  --color-ink: #0E1433;
+  --color-ink-soft: #545C7A;
+  --color-line: rgba(14,20,51,.12);
+  --color-line-strong: rgba(14,20,51,.24);
+
+  /* Party identity colours: fixed by convention, used only for party/candidate questions. */
+  --color-pan: #1D4E9E;
+  --color-pri: #D9272E;
+  --color-pvem: #3FA535;
+  --color-prd: #FFD23F;
+  --color-pt: #E9B600;
+  --color-mc: #E8620E;
+  --color-morena: #7A1E2E;
+  --color-otro: #9AA0A6;
+  --color-nosabe: #C4C8D0;
+  --color-ninguno: #6B7180;
+  --color-nulo: #8A8F99;
+
+  /* combined-featured-section (Prácticas) */
+  --animate-scaleUp: scaleUp .5s cubic-bezier(.22,1,.36,1) both;
+  --animate-path: animation-path 1.1s cubic-bezier(.65,0,.35,1) both;
+}
+
+/* One committed look (SHAPE.md): light body, navy frame. No theme flip. */
+:root { color-scheme: light; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--color-ground); color: var(--color-ink); font-family: var(--font-sans); }
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; border-radius: 2px; }
+@keyframes grow { from { transform: scaleX(.06) } to { transform: scaleX(1) } }
+@keyframes rise { from { transform: scaleY(.06) } to { transform: scaleY(1) } }
+/* Template keyframes: a message card arriving, and a line drawing itself (stroked shapes use pathLength=1; gold fills carry .f). */
+@keyframes scaleUp { from { opacity: 0; transform: scale(.86) translateY(-8px) } to { opacity: 1; transform: none } }
+@keyframes animation-path { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+@keyframes pin-pulse { 0%, 100% { opacity: .9; transform: scale(1) } 50% { opacity: .25; transform: scale(1.7) } }
+@layer components {
+  /* Practice icons draw in once when their card enters the viewport (.is-in set by the page). */
+  .icon-draw > :not(.f) { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .is-in .icon-draw > :not(.f) { animation-name: animation-path; animation-duration: 1.1s; animation-timing-function: cubic-bezier(.65,0,.35,1); animation-fill-mode: both; animation-delay: var(--d, 0ms); }
+  .map-pin circle:first-child { transform-box: fill-box; transform-origin: center; animation: pin-pulse 2.8s ease-in-out infinite; animation-delay: var(--d, 0ms); }
+}
+@media (prefers-reduced-motion: reduce) { .icon-draw > :not(.f) { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------- parallax-scrolling (Osmo) ----------
+   The component ships without CSS; these rules recreate the Osmo layout.
+   --parallax-bg is the colour the header fades into and the content sits on. */
+@layer components {
+  .parallax { --parallax-bg: #000; position: relative; width: 100%; overflow: hidden; background: var(--parallax-bg); color: #fff; }
+  .parallax__header { position: relative; z-index: 2; display: flex; min-height: 100svh; align-items: center; justify-content: center; padding: 10em 1em; }
+  .parallax__visuals { position: absolute; inset: 0 0 auto 0; width: 100%; height: 120%; }
+  .parallax__layers { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+  .parallax__layer-img { position: absolute; top: -17.5%; left: 0; width: 100%; max-width: none; height: 117.5%; object-fit: cover; pointer-events: none; will-change: transform; }
+  .parallax__layer-title { position: absolute; inset: 0 0 auto 0; display: flex; height: 100svh; align-items: center; justify-content: center; will-change: transform; }
+  .parallax__title { position: relative; margin: 0 .075em .1em 0; text-align: center; font-size: 11vw; font-weight: 800; line-height: 1; letter-spacing: -.03em; pointer-events: auto; }
+  .parallax__black-line-overflow { position: absolute; bottom: -1px; left: 0; z-index: 20; width: 100%; height: 2px; background: var(--parallax-bg); }
+  .parallax__fade { position: absolute; bottom: 0; left: 0; z-index: 30; width: 100%; height: 20%; background: linear-gradient(to bottom, transparent, var(--parallax-bg)); }
+  .parallax__content { position: relative; display: flex; min-height: 100svh; align-items: center; justify-content: center; padding: 10em 1em; }
+  /* Inicio: the poll list follows the hero directly; no full-screen block and no empty band before the next section. */
+  .home-parallax .parallax__content { z-index: 40; min-height: 0; padding: 1.5em 0 5em; }
+  @media (min-width: 48rem) { .home-parallax .parallax__content { padding-top: 2.5em; } }
+  .osmo-icon-svg { position: relative; width: 8em; }
+  .osmo-credits { position: fixed; bottom: 0; left: 0; z-index: 40; width: 100%; padding: 1.5em; text-align: center; }
+  .osmo-credits__p { margin: 0; color: rgba(255,255,255,.5); font-size: .875rem; }
+  .osmo-credits__p-a { color: #fff; }
+}
+
+/* ---------- navigation motion ---------- */
+@layer components {
+  /* Bar slides in on first load; top-level items follow in a short stagger. */
+  .nav-enter { animation: nav-in .5s cubic-bezier(.22,1,.36,1) backwards; }  /* "backwards": no transform left on the bar afterwards, so the fixed phone sheet inside it sizes to the viewport */
+  .nav-enter [data-slot="navigation-menu-item"] { animation: nav-item-in .45s cubic-bezier(.22,1,.36,1) both; animation-delay: calc(120ms + var(--i, 0) * 45ms); }
+
+  /* Underline grows from the left on hover; the current section keeps a gold bar. */
+  .nav-link { position: relative; }
+  .nav-link::after { content: ""; position: absolute; left: .625rem; right: .625rem; bottom: 4px; height: 2px;
+    background: rgba(238,241,246,.55); transform: scaleX(0); transform-origin: left; transition: transform .25s cubic-bezier(.22,1,.36,1); }
+  @media (min-width: 64rem) { .nav-link::after { left: .875rem; right: .875rem; } }
+  .nav-link:hover::after, .nav-link[data-popup-open]::after { transform: scaleX(1); }
+  .nav-link.is-active::after { background: var(--color-gold); transform: scaleX(1); }
+
+  /* Panel contents rise in one after another when a menu opens. */
+  .nav-panel > *, .nav-panel li { animation: panel-in .38s cubic-bezier(.22,1,.36,1) both; }
+  .nav-panel > :nth-child(2), .nav-panel li:nth-child(2) { animation-delay: 40ms; }
+  .nav-panel li:nth-child(3) { animation-delay: 80ms; }
+  .nav-panel li:nth-child(4) { animation-delay: 120ms; }
+  .nav-panel li:nth-child(5) { animation-delay: 160ms; }
+  .nav-panel li:nth-child(n+6) { animation-delay: 200ms; }
+
+  /* Phone sheet */
+  .sheet-enter { animation: sheet-in .32s cubic-bezier(.22,1,.36,1) both; }
+  .sheet-group { animation: panel-in .4s cubic-bezier(.22,1,.36,1) both; }
+  .sheet-group:nth-child(2) { animation-delay: 50ms; } .sheet-group:nth-child(3) { animation-delay: 100ms; } .sheet-group:nth-child(4) { animation-delay: 150ms; } .sheet-group:nth-child(5) { animation-delay: 200ms; }
+}
+@keyframes nav-in { from { transform: translateY(-100%); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes nav-item-in { from { transform: translateY(-8px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes panel-in { from { transform: translateY(6px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes sheet-in { from { clip-path: inset(0 0 100% 0) } to { clip-path: inset(0 0 0 0) } }
+
+/* ---------- intro (src/components/intro.tsx) and logo glow ---------- */
+@layer components {
+  .intro {
+    position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+    background: radial-gradient(55% 45% at 50% 46%, #141c55 0%, #0a1033 45%, var(--color-night) 80%);
+    color: var(--color-cream); clip-path: inset(0 0 0 0);
+    animation: intro-out .62s cubic-bezier(.76,0,.24,1) 2s both;
+  }
+  .intro--leave { animation: intro-out .42s cubic-bezier(.76,0,.24,1) both; }
+  .intro__stage { display: grid; justify-items: center; gap: 22px; animation: intro-stage .62s cubic-bezier(.76,0,.24,1) 2s both; }
+  .intro--leave .intro__stage { animation: intro-stage .42s cubic-bezier(.76,0,.24,1) both; }
+  .intro__mark { position: relative; width: 112px; height: 112px; animation: intro-flare 1.2s ease-out 1.15s both; }
+  .intro__mark > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .intro__track path { stroke: rgb(142 197 234 / .14); }
+  .intro__mark .logo-ring { stroke: #3A48BC; stroke-dasharray: 1; stroke-dashoffset: 1; animation: intro-ring 1s cubic-bezier(.65,0,.35,1) .15s both; }
+  .intro__mark .logo-disc { transform-box: fill-box; transform-origin: 0% 50%; animation: intro-disc .6s cubic-bezier(.22,1.3,.36,1) .85s both; }
+  .intro__name { display: grid; justify-items: center; gap: 6px; }
+  .intro__word { font-size: 22px; font-weight: 600; letter-spacing: .08em; animation: intro-word .8s cubic-bezier(.22,1,.36,1) 1s both; }
+  .intro__tag { font-size: 12px; color: rgb(238 241 246 / .7); animation: intro-word .8s cubic-bezier(.22,1,.36,1) 1.2s both; }
+  .intro__line { display: block; width: 160px; height: 2px; background: var(--color-gold); transform-origin: left; animation: intro-line 1.7s cubic-bezier(.65,0,.35,1) .25s both; }
+
+  /* Nav logo: lights up as the pointer approaches (--glow from useProximityGlow), or on keyboard focus / touch. */
+  .logo-glow { --glow: 0; }
+  .logo-glow { --g: max(var(--glow, 0), var(--glow-focus, 0)); }
+  .logo-glow svg {
+    filter: drop-shadow(0 0 calc(var(--g) * 4px) rgb(255 236 150 / calc(var(--g) * .9)))
+            drop-shadow(0 0 calc(var(--g) * 14px) rgb(242 207 58 / calc(var(--g) * .7)));
+    transition: filter .2s ease-out;
+  }
+  /* A soft light behind the mark, so the glow reads as light rather than an outline. */
+  .logo-glow > span:first-child { position: relative; isolation: isolate; }
+  .logo-glow > span:first-child::before {
+    content: ""; position: absolute; inset: -70%; z-index: -1; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(closest-side, rgb(242 207 58 / .42), rgb(142 197 234 / .16) 55%, transparent);
+    opacity: var(--g); transform: scale(calc(.6 + var(--g) * .4)); transition: opacity .2s ease-out, transform .2s ease-out;
+  }
+  .logo-glow .logo-ring { stroke: color-mix(in srgb, #8EC5EA calc(var(--g) * 60%), #2E3A9C); transition: stroke .2s ease-out; }
+  .logo-glow .logo-disc { fill: color-mix(in srgb, #FFF4B8 calc(var(--g) * 50%), #F2CF3A); transition: fill .2s ease-out; }
+  .logo-glow:focus-visible, .logo-glow:active { --glow-focus: 1; }
+}
+@keyframes intro-ring { to { stroke-dashoffset: 0 } }
+@keyframes intro-disc { from { transform: scaleX(0); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes intro-flare {
+  0% { filter: drop-shadow(0 0 0 rgb(242 207 58 / 0)) }
+  35% { filter: drop-shadow(0 0 26px rgb(242 207 58 / .6)) drop-shadow(0 0 6px rgb(142 197 234 / .5)) }
+  100% { filter: drop-shadow(0 0 10px rgb(242 207 58 / .22)) }
+}
+@keyframes intro-word { from { opacity: 0; transform: translateY(10px); letter-spacing: .32em } to { opacity: 1; transform: none } }
+@keyframes intro-line { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+@keyframes intro-stage { to { transform: translateY(-36px) scale(.94); opacity: 0 } }
+@keyframes intro-out { to { clip-path: inset(0 0 100% 0) } }
+@media (prefers-reduced-motion: reduce) { .intro { display: none; } }
