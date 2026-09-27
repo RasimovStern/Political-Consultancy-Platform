@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import { Link, Outlet, useLocation } from "react-router-dom"
 import { SiteNav } from "@/components/site-nav"
 import { LogoMark } from "@/components/logo"
+import { Intro } from "@/components/intro"
 
 export const ADDRESS = "San Juan 201, Plazas de San Buenaventura, 50110 Toluca de Lerdo, Méx."
 
@@ -16,6 +17,7 @@ export function Layout() {
   }, [pathname, hash, key])
   return (
     <div className="min-h-screen overflow-x-clip">
+      <Intro />
       <SiteNav />
       <Outlet />
       <footer className="bg-night text-cream/70">
