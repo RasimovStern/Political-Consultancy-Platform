@@ -9,18 +9,26 @@ import CombinedFeaturedSection from "@/components/ui/combined-featured-section"
 import { IconAnalisis, IconDatos, IconEncuestas, IconEstrategia, IconMedios, IconMensaje, IconMonitoreo, IconOpinion } from "@/components/practice-icons"
 import { cn } from "@/lib/utils"
 
-type Practice = { area: "Encuestas" | "Estrategia" | "Comunicación"; title: string; text: string; Icon: (p: SVGProps<SVGSVGElement>) => ReactNode }
+type Practice = { title: string; text: string; Icon: (p: SVGProps<SVGSVGElement>) => ReactNode }
+type PracticeGroup = { id: string; name: string; lead: string; items: Practice[] }
 
-// Each description restates the firm's own service lines (nav, Figma, PRODUCT.md); final wording pending from the client.
-const PRACTICAS: Practice[] = [
-  { area: "Encuestas", title: "Encuestas estatales", Icon: IconEncuestas, text: "Intención de voto, aprobación y agenda pública, estado por estado." },
-  { area: "Encuestas", title: "Opinión pública", Icon: IconOpinion, text: "Qué piensa la ciudadanía de su gobierno, sus servicios y los temas del momento." },
-  { area: "Encuestas", title: "Datos y reportes", Icon: IconDatos, text: "Resultados legibles: ficha técnica, gráficas e informe de cada estudio." },
-  { area: "Estrategia", title: "Estrategia electoral", Icon: IconEstrategia, text: "Rutas de decisión para una campaña, a partir del contexto y del electorado." },
-  { area: "Estrategia", title: "Análisis de contexto", Icon: IconAnalisis, text: "Lectura del escenario político, sus actores y sus riesgos, para decidir a tiempo." },
-  { area: "Comunicación", title: "Mensaje", Icon: IconMensaje, text: "Qué decir y cómo decirlo, construido sobre lo que responde la gente." },
-  { area: "Comunicación", title: "Preparación para medios", Icon: IconMedios, text: "Entrevistas, debates y conferencias con la vocería preparada." },
-  { area: "Comunicación", title: "Monitoreo", Icon: IconMonitoreo, text: "Seguimiento de notas, entrevistas y conversación pública." },
+// The three practices of the nav menu (anchors: /practicas#encuestas …). Descriptions restate the firm's own
+// service lines (nav, Figma, PRODUCT.md); final wording pending from the client.
+const PRACTICE_GROUPS: PracticeGroup[] = [
+  { id: "encuestas", name: "Encuestas", lead: "Estudios de opinión estatales y nacionales.", items: [
+    { title: "Encuestas estatales", Icon: IconEncuestas, text: "Intención de voto, aprobación y agenda pública, estado por estado." },
+    { title: "Opinión pública", Icon: IconOpinion, text: "Qué piensa la ciudadanía de su gobierno, sus servicios y los temas del momento." },
+    { title: "Datos y reportes", Icon: IconDatos, text: "Resultados legibles: ficha técnica, gráficas e informe de cada estudio." },
+  ] },
+  { id: "estrategia", name: "Estrategia política", lead: "Lectura del contexto y rutas de decisión.", items: [
+    { title: "Estrategia electoral", Icon: IconEstrategia, text: "Rutas de decisión para una campaña, a partir del contexto y del electorado." },
+    { title: "Análisis de contexto", Icon: IconAnalisis, text: "Lectura del escenario político, sus actores y sus riesgos, para decidir a tiempo." },
+  ] },
+  { id: "comunicacion", name: "Comunicación", lead: "Mensaje, medios y monitoreo.", items: [
+    { title: "Mensaje", Icon: IconMensaje, text: "Qué decir y cómo decirlo, construido sobre lo que responde la gente." },
+    { title: "Preparación para medios", Icon: IconMedios, text: "Entrevistas, debates y conferencias con la vocería preparada." },
+    { title: "Monitoreo", Icon: IconMonitoreo, text: "Seguimiento de notas, entrevistas y conversación pública." },
+  ] },
 ]
 
 /** Adds .is-in once the element is on screen (icons draw in). No observer, no wait. */
@@ -36,35 +44,52 @@ function useInView<T extends Element>() {
   return [ref, inView] as const
 }
 
+function PracticeRow({ group, index }: { group: PracticeGroup; index: number }) {
+  const [ref, inView] = useInView<HTMLElement>()
+  const span = group.items.length === 2 ? "lg:col-span-3" : "lg:col-span-2"
+  return (
+    <section ref={ref} id={group.id} aria-labelledby={`${group.id}-h`}
+      className={cn("grid scroll-mt-24 gap-6 border-b border-line py-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)] lg:gap-10 lg:py-12", inView && "is-in")}>
+      <header className="grid content-start gap-2">
+        <span className="font-mono text-xs tabular-nums text-navy">0{index + 1}</span>
+        <h2 id={`${group.id}-h`} className="m-0 text-2xl font-semibold leading-tight tracking-[-.01em] text-ink">{group.name}</h2>
+        <p className="m-0 max-w-[28ch] text-[15px] text-ink-soft">{group.lead}</p>
+      </header>
+      <ul className="m-0 grid list-none gap-x-8 gap-y-7 p-0 sm:grid-cols-2 lg:grid-cols-6">
+        {group.items.map(({ title, text, Icon }, i) => (
+          <li key={title} className={cn("group grid grid-cols-[auto_1fr] items-start gap-x-4 gap-y-1.5 lg:grid-cols-1 lg:justify-items-center lg:text-center", span)}>
+            <Icon className="icon-draw row-span-2 size-11 text-navy transition-transform duration-300 ease-out group-hover:-translate-y-1 lg:row-span-1 lg:mb-2 lg:size-14"
+              style={{ "--d": `${i * 110}ms` } as CSSProperties} />
+            <h3 className="m-0 text-[15px] font-semibold uppercase tracking-[.08em] text-ink">{title}</h3>
+            <p className="m-0 max-w-[30ch] text-[15px] leading-relaxed text-ink-soft">{text}</p>
+          </li>))}
+      </ul>
+    </section>
+  )
+}
+
 export function PracticasPage() {
-  const [gridRef, gridIn] = useInView<HTMLUListElement>()
   return (
     <>
       <Hero eyebrow="Lo que hacemos" title="Prácticas" />
-      <section aria-labelledby="practicas-intro" className="bg-ground py-16 md:py-24">
-        <Container className="grid justify-items-center gap-12 md:gap-16">
-          <div className="grid max-w-[46rem] justify-items-center gap-4 text-center">
+      <section aria-labelledby="practicas-intro" className="bg-ground pb-16 pt-16 md:pb-24 md:pt-24">
+        <Container className="grid gap-10 md:gap-12">
+          <div className="grid max-w-[46rem] justify-items-center gap-4 justify-self-center text-center">
             <span className="font-mono text-xs uppercase tracking-[.18em] text-navy">Política · Opinión pública · Comunicación</span>
-            <h2 id="practicas-intro" className="m-0 text-balance text-2xl font-normal leading-snug text-ink md:text-[2rem]">
+            <p id="practicas-intro" className="m-0 text-balance text-2xl font-normal leading-snug text-ink md:text-[2rem]">
               Medimos lo que piensa la gente, lo traducimos en estrategia y lo comunicamos, <span className="text-ink-soft">para gobiernos, candidaturas, partidos e instituciones.</span>
-            </h2>
+            </p>
           </div>
 
-          <ul ref={gridRef} className={cn("m-0 grid w-full list-none grid-cols-2 border-t border-line p-0 lg:grid-cols-4", gridIn && "is-in")}>
-            {PRACTICAS.map(({ area, title, text, Icon }, i) => (
-              <li key={title}
-                className="group grid content-start justify-items-center gap-3 border-b border-line px-3 py-8 text-center sm:px-5 sm:py-9 [&:nth-child(odd)]:border-r lg:border-r lg:[&:nth-child(4n)]:border-r-0">
-                <Icon className="icon-draw mb-2 size-12 sm:size-14 text-navy transition-transform duration-300 ease-out group-hover:-translate-y-1" style={{ "--d": `${i * 90}ms` } as CSSProperties} />
-                <span className="font-mono text-[11px] uppercase tracking-[.14em] text-ink-soft">{area}</span>
-                <h3 className="m-0 text-balance text-[13px] font-semibold uppercase tracking-[.08em] text-ink sm:text-[15px]">{title}</h3>
-                <p className="m-0 max-w-[26ch] text-sm leading-relaxed text-ink-soft sm:text-[15px]">{text}</p>
-              </li>))}
-          </ul>
+          <div className="border-t border-line">
+            {PRACTICE_GROUPS.map((g, i) => <PracticeRow key={g.id} group={g} index={i} />)}
+          </div>
 
-          <div className="grid justify-items-center gap-4">
-            <Link to="/encuestas" className="inline-flex items-center gap-2 rounded-xs bg-night px-7 py-3.5 text-[15px] font-semibold text-cream no-underline transition-colors hover:bg-navy">
-              Ver encuestas publicadas <ArrowRight size={16} className="text-gold" />
+          <div className="grid justify-items-center gap-4 text-center">
+            <Link to="/contacto" className="inline-flex items-center gap-2 rounded-xs bg-night px-7 py-3.5 text-[15px] font-semibold text-cream no-underline transition-colors hover:bg-navy">
+              Hablemos de su proyecto <ArrowRight size={16} className="text-gold" />
             </Link>
+            <Link to="/encuestas" className="text-[15px] text-navy underline decoration-line-strong underline-offset-4 hover:decoration-navy">o consulte las encuestas publicadas</Link>
             <p className="m-0 font-mono text-xs text-ink-soft">Descripciones provisionales: texto final pendiente del cliente.</p>
           </div>
         </Container>

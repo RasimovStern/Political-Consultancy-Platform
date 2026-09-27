@@ -20,9 +20,9 @@ const TOPICS = [
   { t: "Agenda pública", d: "Los temas que preocupan a la ciudadanía" },
 ]
 const PRACTICES = [
-  { icon: IconEncuestas, t: "Encuestas", d: "Estudios de opinión estatales y nacionales" },
-  { icon: IconEstrategia, t: "Estrategia política", d: "Lectura del contexto y rutas de decisión" },
-  { icon: IconMensaje, t: "Comunicación", d: "Mensaje, medios y monitoreo" },
+  { icon: IconEncuestas, to: "/practicas#encuestas", t: "Encuestas", d: "Estudios de opinión estatales y nacionales" },
+  { icon: IconEstrategia, to: "/practicas#estrategia", t: "Estrategia política", d: "Lectura del contexto y rutas de decisión" },
+  { icon: IconMensaje, to: "/practicas#comunicacion", t: "Comunicación", d: "Mensaje, medios y monitoreo" },
 ]
 const MEDIA = [
   { icon: Newspaper, to: "/medios/articulos", t: "Artículos", d: "Notas y columnas que citan nuestros estudios" },
@@ -30,7 +30,7 @@ const MEDIA = [
 ]
 
 // Triggers sit on the dark bar: override the component's light-background defaults.
-const onDark = "nav-link h-10 bg-transparent px-2.5 lg:px-3.5 text-[15px] font-normal text-cream/85 hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white data-[popup-open]:bg-white/10 data-[popup-open]:text-white data-[popup-open]:hover:bg-white/10"
+const onDark = "nav-link h-10 bg-transparent px-2.5 lg:px-3.5 text-[15px] font-normal text-cream/85 hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white data-[popup-open]:bg-white/10 data-[popup-open]:text-white data-[popup-open]:hover:bg-white/10 data-[popup-open]:focus:bg-white/10 data-[popup-open]:hover:text-white data-[popup-open]:focus:text-white"
 const activeBar = "is-active text-white"
 
 function MenuItem({ to, title, children, icon: Icon, iconClassName }: { to: string; title: string; children: React.ReactNode; icon?: React.ComponentType<{ className?: string }>; iconClassName?: string }) {
@@ -50,7 +50,11 @@ function MenuItem({ to, title, children, icon: Icon, iconClassName }: { to: stri
 export function SiteNav() {
   const [solid, setSolid] = useState(false)
   const [open, setOpen] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, key } = useLocation()
+  // Desktop menu is controlled so any navigation (including /practicas#… on the same page) closes it.
+  const [menu, setMenu] = useState<unknown>(null)
+  const [navKey, setNavKey] = useState(key)
+  if (navKey !== key) { setNavKey(key); setMenu(null); setOpen(false) }
   const latest = POLLS.slice(0, 4)
 
   useEffect(() => {
@@ -84,7 +88,7 @@ export function SiteNav() {
       </Link>
 
       {/* Desktop: navigation menu with rich panels */}
-      <NavigationMenu className="hidden md:flex">
+      <NavigationMenu className="hidden md:flex" value={menu as never} onValueChange={v => setMenu(v)}>
         <NavigationMenuList>
           <NavigationMenuItem style={{ "--i": 0 } as React.CSSProperties}>
             <NavigationMenuTrigger className={cn(onDark, is("/encuestas") && activeBar)}>Encuestas</NavigationMenuTrigger>
@@ -121,7 +125,7 @@ export function SiteNav() {
             <NavigationMenuTrigger className={cn(onDark, is("/practicas") && activeBar)}>Prácticas</NavigationMenuTrigger>
             <NavigationMenuContent>
               <ul className="nav-panel m-0 grid w-[380px] list-none gap-0 p-0">
-                {PRACTICES.map(x => <MenuItem key={x.t} to="/practicas" title={x.t} icon={x.icon} iconClassName="-mt-1 size-7">{x.d}</MenuItem>)}
+                {PRACTICES.map(x => <MenuItem key={x.t} to={x.to} title={x.t} icon={x.icon} iconClassName="-mt-1 size-7">{x.d}</MenuItem>)}
               </ul>
             </NavigationMenuContent>
           </NavigationMenuItem>
@@ -170,7 +174,7 @@ export function SiteNav() {
           <ul className="m-0 grid list-none gap-6 p-0">
             {[
               { h: "Encuestas", items: [{ to: "/encuestas", l: "Todas las encuestas" }, ...TOPICS.map(x => ({ to: `/encuestas?tema=${encodeURIComponent(x.t)}`, l: x.t }))] },
-              { h: "Prácticas", items: [{ to: "/practicas", l: "Encuestas, estrategia y comunicación" }] },
+              { h: "Prácticas", items: PRACTICES.map(x => ({ to: x.to, l: x.t })) },
               { h: "Media", items: MEDIA.map(x => ({ to: x.to, l: x.t })) },
               { h: "Firma", items: [{ to: "/nosotros", l: "Nosotros" }, { to: "/contacto", l: "Contactar" }] },
               { h: "Equipo", items: [{ to: "/admin", l: "Administración · subir encuesta (Excel)" }, { to: "/admin#medios", l: "Administración · agregar nota de prensa" }] },
