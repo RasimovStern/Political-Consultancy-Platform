@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react"
+import { useMemo, useState, type ReactNode } from "react"
 import { Link, useLocation, useSearchParams } from "react-router-dom"
-import { ArrowUpRight, MapPin, Search, Upload } from "lucide-react"
+import { ArrowRight, Clock, MapPin, Search, Upload } from "lucide-react"
 import { Hero } from "@/components/hero"
 import { Container } from "@/components/layout"
 import { allPolls } from "@/content/polls"
@@ -11,11 +11,18 @@ import { cn } from "@/lib/utils"
 
 const TOPICS: ("Todas" | Topic)[] = ["Todas", "Electoral", "Aprobación", "Agenda pública"]
 
+function CardShell({ pending, to, label, children }: { pending: boolean; to: string; label: string; children: ReactNode }) {
+  return pending
+    ? <article aria-label={label} className="flex flex-col gap-4 rounded-2xl border border-dashed border-line-strong bg-ground p-5 text-ink md:p-6">{children}</article>
+    : <Link to={to} className="group flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 text-ink no-underline transition-colors hover:border-ink md:p-6">{children}</Link>
+}
+
 export function PollCard({ p }: { p: Poll }) {
   const max = Math.max(1, ...p.preview.map(r => r.value))
+  // Announced but unpublished polls (sample) are not links: nothing to read yet.
+  const pending = !!p.sample && !isDraft(p)
   return (
-    <Link to={`/encuestas/${p.slug}`}
-      className="group flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 text-ink no-underline transition-colors hover:border-ink md:p-6">
+    <CardShell pending={pending} to={`/encuestas/${p.slug}`} label={`${p.title}: resultados pendientes`}>
       <div className="flex items-center justify-between font-mono text-xs text-ink-soft">
         <span className="inline-flex items-center gap-1.5 uppercase tracking-wider text-navy"><MapPin size={13} />{p.state}</span>
         <span className="flex items-center gap-2">
@@ -37,10 +44,12 @@ export function PollCard({ p }: { p: Poll }) {
         </ul>
       )}
       <div className="mt-auto flex items-center justify-between border-t border-line pt-3 text-sm">
-        <span className="text-ink-soft">{isDraft(p) ? "Solo visible en este navegador" : p.sample ? "Próximamente" : p.source.outlet}</span>
-        <span className="inline-flex items-center gap-1 font-medium text-navy">Ver encuesta <ArrowUpRight size={15} className="transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></span>
+        {pending
+          ? <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-[.08em] text-ink-soft"><Clock size={13} />En preparación</span>
+          : <span className="text-ink-soft">{isDraft(p) ? "Solo visible en este navegador" : p.source.outlet}</span>}
+        {!pending && <span className="inline-flex items-center gap-1 font-medium text-navy">Ver encuesta <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" /></span>}
       </div>
-    </Link>
+    </CardShell>
   )
 }
 
@@ -64,7 +73,9 @@ function PollsView() {
   const list = useMemo(() => POLLS.filter(p =>
     (topic === "Todas" || p.topic === topic) && (state === "Todos" || p.state === state) &&
     (year === "Todos" || p.published.startsWith(year)) &&
-    (p.title + " " + p.state).toLowerCase().includes(q.trim().toLowerCase())), [topic, state, year, q])
+    (p.title + " " + p.state).toLowerCase().includes(q.trim().toLowerCase()))
+    // Published results first, announced ones after (each group keeps newest first).
+    .sort((a, b) => Number(!!a.sample && !isDraft(a)) - Number(!!b.sample && !isDraft(b))), [topic, state, year, q])
   const filtered = topic !== "Todas" || state !== "Todos" || year !== "Todos" || q !== ""
 
   return (
