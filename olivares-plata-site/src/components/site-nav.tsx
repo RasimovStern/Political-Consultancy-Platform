@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react"
 import type React from "react"
 import { Link, NavLink, useLocation } from "react-router-dom"
-import { ArrowRight, BarChart3, Lock, Menu, MessagesSquare, Newspaper, PlayCircle, Target, X } from "lucide-react"
+import { ArrowRight, Lock, Menu, Newspaper, PlayCircle, X } from "lucide-react"
+import { IconEncuestas, IconEstrategia, IconMensaje } from "@/components/practice-icons"
 import { cn } from "@/lib/utils"
 import { LogoMark } from "@/components/logo"
 import { POLLS } from "@/content/polls"
@@ -19,9 +20,9 @@ const TOPICS = [
   { t: "Agenda pública", d: "Los temas que preocupan a la ciudadanía" },
 ]
 const PRACTICES = [
-  { icon: BarChart3, t: "Encuestas", d: "Estudios de opinión estatales y nacionales" },
-  { icon: Target, t: "Estrategia política", d: "Lectura del contexto y rutas de decisión" },
-  { icon: MessagesSquare, t: "Comunicación", d: "Mensaje, medios y monitoreo" },
+  { icon: IconEncuestas, t: "Encuestas", d: "Estudios de opinión estatales y nacionales" },
+  { icon: IconEstrategia, t: "Estrategia política", d: "Lectura del contexto y rutas de decisión" },
+  { icon: IconMensaje, t: "Comunicación", d: "Mensaje, medios y monitoreo" },
 ]
 const MEDIA = [
   { icon: Newspaper, to: "/medios/articulos", t: "Artículos", d: "Notas y columnas que citan nuestros estudios" },
@@ -32,11 +33,11 @@ const MEDIA = [
 const onDark = "nav-link h-10 bg-transparent px-2.5 lg:px-3.5 text-[15px] font-normal text-cream/85 hover:bg-white/10 hover:text-white focus:bg-white/10 focus:text-white data-[popup-open]:bg-white/10 data-[popup-open]:text-white data-[popup-open]:hover:bg-white/10"
 const activeBar = "is-active text-white"
 
-function MenuItem({ to, title, children, icon: Icon }: { to: string; title: string; children: React.ReactNode; icon?: typeof Newspaper }) {
+function MenuItem({ to, title, children, icon: Icon, iconClassName }: { to: string; title: string; children: React.ReactNode; icon?: React.ComponentType<{ className?: string }>; iconClassName?: string }) {
   return (
     <li>
       <NavigationMenuLink render={<Link to={to} />} className="flex-row items-start gap-3 p-3 text-ink no-underline">
-        {Icon && <Icon className="mt-0.5 size-4 flex-none text-navy" />}
+        {Icon && <Icon className={cn("mt-0.5 size-4 flex-none text-navy", iconClassName)} />}
         <span className="grid gap-1">
           <span className="text-sm font-semibold leading-none">{title}</span>
           <span className="text-[13px] leading-snug text-muted-foreground">{children}</span>
@@ -120,7 +121,7 @@ export function SiteNav() {
             <NavigationMenuTrigger className={cn(onDark, is("/practicas") && activeBar)}>Prácticas</NavigationMenuTrigger>
             <NavigationMenuContent>
               <ul className="nav-panel m-0 grid w-[380px] list-none gap-0 p-0">
-                {PRACTICES.map(x => <MenuItem key={x.t} to="/practicas" title={x.t} icon={x.icon}>{x.d}</MenuItem>)}
+                {PRACTICES.map(x => <MenuItem key={x.t} to="/practicas" title={x.t} icon={x.icon} iconClassName="-mt-1 size-7">{x.d}</MenuItem>)}
               </ul>
             </NavigationMenuContent>
           </NavigationMenuItem>
