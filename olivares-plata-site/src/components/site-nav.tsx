@@ -179,7 +179,7 @@ export function SiteNav() {
               { h: "Prácticas", items: PRACTICES.map(x => ({ to: x.to, l: x.t })) },
               { h: "Media", items: MEDIA.map(x => ({ to: x.to, l: x.t })) },
               { h: "Firma", items: [{ to: "/nosotros", l: "Nosotros" }, { to: "/contacto", l: "Contactar" }] },
-              { h: "Equipo", items: [{ to: "/admin", l: "Administración · subir encuesta (Excel)" }, { to: "/admin#medios", l: "Administración · agregar nota de prensa" }] },
+              { h: "Equipo", items: [{ to: "/admin", l: "Administración" }] },
             ].map(g => (
               <li key={g.h} className="sheet-group grid gap-1 border-t border-white/10 pt-4">
                 <span className="text-xs font-semibold uppercase tracking-[.14em] text-sky">{g.h}</span>

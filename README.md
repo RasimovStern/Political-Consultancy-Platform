@@ -1,12 +1,12 @@
 # Website_Practice: Olivares Plata
 
-Rebuild of the website for **Olivares Plata y Consultores**, a political consultancy in Toluca, Estado de México (*política | opinión pública | comunicación*). The site publishes their state polls, presents their practices and links the press that cites them. Staff can also turn raw Excel/CSV/Word survey files into publishable charts without a developer.
+Rebuild of the website for **Olivares Plata y Consultores**, a political consultancy in Mexico (*política | opinión pública | comunicación*). The site publishes their state polls, presents their practices and links the press that cites them. Staff can also turn their survey files (Excel/CSV, plus the Word questionnaire) into publishable charts through a form, without a developer.
 
 The project lives in [`olivares-plata-site/`](olivares-plata-site/). The site is in Spanish (Mexico).
 
 - **Stack:** Vite 8, React 19, TypeScript, Tailwind CSS v4 and React Router 7, with the shadcn/ui folder structure (`src/components/ui`).
-- **Libraries:** framer-motion, GSAP, recharts, dotted-map and SheetJS (`@e965/xlsx`).
-- **Keys:** no AI services or API keys are needed at any point. The data interpreter and press summaries run entirely in the browser or on a small function.
+- **Libraries:** framer-motion, GSAP, recharts, SheetJS (`@e965/xlsx`) and the two fonts, bundled with Fontsource.
+- **No outside services:** the site makes no API calls (no AI, Wikipedia, link lookups, maps or Google Fonts) and needs no keys. Everything runs in the browser.
 
 ---
 
@@ -18,11 +18,11 @@ npm install
 npm run dev            # http://localhost:5173
 npm run build          # production build → dist/
 npm run build:preview  # one self-contained HTML file → dist-preview/olivares-plata.html
-npm test               # importer, Wikipedia and press test suites
+npm test               # importer tests
 npm run lint           # oxlint
 ```
 
-`dist/` is a static site that can be hosted anywhere (Netlify, Vercel, any static host). The optional link-preview function is in `api/preview.ts` (Vercel) and `netlify/functions/preview.mts` (Netlify). `npm run build:preview` produces a single HTML file with hash routing, useful for sharing a preview without hosting.
+`dist/` is a static site that can be hosted anywhere (Netlify, Vercel, Cloudflare Pages, any static host); there are no server functions. `npm run build:preview` produces a single HTML file with hash routing, useful for sharing a preview without hosting.
 
 ---
 
@@ -36,8 +36,8 @@ npm run lint           # oxlint
 | `/practicas` | Prácticas | The three practices (Encuestas, Estrategia política, Comunicación) with eight custom icons, then a featured section built from the published Sonora poll |
 | `/medios/articulos`, `/medios/entrevistas` | Medios | Press that cites the firm; items are added from `/admin` |
 | `/nosotros` | Nosotros | Firm description; team placeholders pending from the client |
-| `/contacto` | Contacto | Office address, map link, contact form |
-| `/admin` | Administración | Import a poll from Excel/CSV/Word, explore datasets, add press links |
+| `/contacto` | Contacto | Contact form (no address, phone, email or map, by the client's decision) |
+| `/admin` | Administración | Upload a poll in one of the two fixed formats and complete its form; add press notes by hand |
 
 ---
 
@@ -53,32 +53,26 @@ npm run lint           # oxlint
 - Motion respects the "reduce motion" setting throughout.
 - Product and design context is recorded in `PRODUCT.md` and `SHAPE.md`.
 
-### 2. Survey data interpreter (`/admin`)
-- Reads **.xlsx, .xls and .csv** files up to 70 MB in a Web Worker. It detects the separator and the encoding (UTF-8 or Windows-1252).
-- Works out what each column is: id, personal data, weight, date, geography, age, demographic, open answer, coded open answer, question, or battery of questions. It then says what one row means.
-- Raw interview files become weighted results with the matching chart type:
-  - distribution, stacked and profile charts;
-  - positive/negative balance;
-  - split bars;
-  - match-ups (careos);
-  - rankings.
-- **Word questionnaires (.docx):** read the questionnaire and use it as the codebook for the answer codes. The legend-block shift handles code collisions.
-- **Data files** (World Bank tables, single-country indicator tables, election results) open in explorers:
-  - Indicador / Panorama / Evolución / Ranking views;
-  - election result, evolution and turnout views.
-- **Statistics panels:** first and last value, change, average annual growth, minimum and maximum, average, median, standard deviation, linear trend with R², biggest rise and fall. For a single column across rows they add quartiles and rank/percentile.
-- A **«Cómo se entendió el archivo»** panel shows every column's role and the reason for it, and each role can be changed by hand.
-- Downloadable Excel templates and a staff manual (`docs/manual.html`). Details are in [`ADMIN-IMPORT.md`](olivares-plata-site/ADMIN-IMPORT.md).
+### 2. Poll upload form (`/admin`)
+- **Two fixed formats, nothing guessed.** Every column's role comes from its name, following the team's recurring files:
+  - **Base de entrevistas** (like `BASE_TEL_SLP_SEP2026.xlsx`): one row per interview. `P1`, `P2`… are questions, `P4A`/`P4B` items of one question, `P1_COD` coded open answers, `POND` the weight, and `SEXO`/`EDAD`/`MUNICIPIO` plus trailing letter columns the sample profile. The site computes weighted percentages.
+  - **Tabla de resultados:** percentages already calculated (Pregunta, Opción, %).
+  - Any other file is refused with a message.
+- **The form:**
+  - «Datos de la encuesta» is prefilled from the file (state, month and method from the name, sample size, fieldwork dates);
+  - «Preguntas» lets staff hide a question, rewrite its wording and name its answers;
+  - the public page is previewed live;
+  - save as a draft or download the JSON to publish.
+- **Word questionnaire (.docx), optional:** supplies question wording and answer labels.
+- Reads `.xlsx`, `.xls` and `.csv` up to 70 MB in a Web Worker. Templates for both formats, a staff manual (`docs/manual.html`) and [`ADMIN-IMPORT.md`](olivares-plata-site/ADMIN-IMPORT.md).
 
 ### 3. Press (Medios)
-- Paste a news link and the site fills in the title, a Spanish summary built from key sentences of the article, and the image. Manual edits are kept.
-- No AI is involved: summaries are extractive, and `/api/preview` is protected by a same-site check.
+- A plain form: type, headline, outlet, date, link to the original, summary, and an uploaded image, with a live card preview. Nothing is fetched from the web.
 
 ### 4. Prácticas page
 - **Custom icons:** eight practice icons drawn for the firm (`src/components/practice-icons.tsx`). Each uses the logo's gold half-disc, and the lines draw in when the page scrolls to them. The same icons are used in the nav menu.
 - **Grouping:** the practices are grouped under the three practices in the nav, each with its own anchor (`/practicas#encuestas`, `#estrategia`, `#comunicacion`). The menu jumps to them, including from the same page.
 - **Featured section** (`src/components/ui/combined-featured-section.tsx`, adapted from a shadcn template):
-  - dotted map of Mexico with the states polled;
   - the Sonora poll's findings in an animated list that can be paused;
   - Sonora careos as grouped bars in party colours;
   - two link cards.
@@ -110,23 +104,22 @@ olivares-plata-site/
     components/       nav, hero, charts, explorers, stats panels, intro, practice icons
     components/ui/    shadcn-style primitives (card, navigation menu, featured section, parallax)
     content/          polls (Sonora July 2026 transcribed from La Crónica), press, parties, types
-    lib/              survey interpreter, importers, questionnaire parser, statistics, docx reader
+    lib/              fixed-format readers, importer, questionnaire parser, form edits, docx reader
     hooks/            use-proximity-glow
-  server/, api/, netlify/   link-preview function (key sentences only, same-site guard)
-  scripts/            single-file preview build, fixture generators, Mexico dot-map precompute
-  test/               importer, Wikipedia and press tests with fixtures
+  scripts/            single-file preview build, fixture generators
+  test/               importer tests with fixtures
   docs/manual.html    staff manual
 ```
 
 ## Tests
 
-`npm test` runs the importer, Wikipedia and press suites in that order. Every check passes except one importer section. That section needs `test/fixtures/municipal_unharm.xlsx`, a large municipal-elections file (GERDA, 98,330 rows) that is not in the repository, and reports one failure until it is added. Because the suites are chained, that failure stops `npm test` before the other two. Until the file is added, run them separately with `npm run test:wiki` and `npm run test:press`.
+`npm test` runs the importer tests: both formats, the fixed column rules, the Word questionnaire, the form fields and the question edits. All pass.
 
 ## Pending from the client
 
 - Team photos, names and roles (Nosotros)
-- Final practice descriptions (currently provisional and labelled as such)
-- Phone and email; where contact-form messages should go
+- Final practice descriptions (the current ones restate the firm's own service lines)
+- Where contact-form messages should go
 - Privacy notice (aviso de privacidad)
 - Ficha técnica details and PDFs for the polls; results for the announced polls
 - The client's home-page templates (Inicio is provisional)

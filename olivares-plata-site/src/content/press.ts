@@ -1,21 +1,24 @@
-import type { LinkMeta } from "@/lib/link-meta"
-
 /**
  * «Medios»: news articles and interviews that cite Olivares Plata.
  * Published items live in PRESS (added by the web team from the JSON exported in /admin).
  * Items added in /admin are kept in this browser until then, like survey drafts.
  */
-export type PressItem = Required<Pick<LinkMeta, "url" | "title">> & Omit<LinkMeta, "url" | "title"> & {
+export type PressItem = {
   id: string
   kind: "articulo" | "entrevista"
+  url: string              // the original article or video
+  title: string
+  outlet?: string
+  published?: string       // YYYY-MM-DD
+  description?: string
+  image?: string           // uploaded image (data URL) or a file in /public
+  author?: string
   addedAt?: string
   draft?: boolean
 }
 
 export const PRESS: PressItem[] = [
-  // Example of a published item (paste the JSON exported from /admin here):
-  // { id: "oglobo-2025-02-25-atlasintel", kind: "articulo", url: "https://oglobo.globo.com/…", title: "…", description: "…",
-  //   image: "https://…jpg", outlet: "O Globo", country: "BR", published: "2025-02-25" },
+  // Paste here the items exported from /admin («Descargar JSON para publicar»).
 ]
 
 const KEY = "op:medios:v1"
@@ -43,7 +46,3 @@ export function allPress(kind?: PressItem["kind"]): PressItem[] {
     .sort((a, b) => (b.published ?? b.addedAt ?? "").localeCompare(a.published ?? a.addedAt ?? ""))
 }
 
-export const COUNTRY_NAME: Record<string, string> = {
-  MX: "México", BR: "Brasil", US: "Estados Unidos", ES: "España", AR: "Argentina", CO: "Colombia", CL: "Chile", PE: "Perú",
-  UY: "Uruguay", EC: "Ecuador", VE: "Venezuela", GT: "Guatemala", GB: "Reino Unido", DE: "Alemania", FR: "Francia", IT: "Italia", PT: "Portugal",
-}

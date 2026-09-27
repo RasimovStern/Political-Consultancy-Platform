@@ -18,7 +18,20 @@ import { fileNameHints, findMicrodataSheet, interpret, readCodebook, readQuestio
 export type Cell = string | number | boolean | Date | null | undefined
 export type SheetIn = { sheet: string; data: Cell[][] }
 export type Issue = { level: "error" | "warning"; where: string; message: string }
-export type ImportResult = { poll: Poll | null; issues: Issue[]; stats: { questions: number; sections: number; format: "resultados" | "datos" | null; respondents?: number }; reading?: Reading; match?: QuestionnaireMatch }
+export type ImportResult = {
+  poll: Poll | null; issues: Issue[]
+  stats: { questions: number; sections: number; format: "resultados" | "datos" | null; respondents?: number }
+  reading?: Reading; match?: QuestionnaireMatch
+  /** Values of the admin form fields as read from the file (Ficha sheet, file name, rows): the form starts from these. */
+  fields: Record<string, string>
+}
+
+/** The fields of the admin form, in order. */
+export const FORM_FIELDS = [
+  "Estado", "Fecha de publicación", "Tema", "Título", "Titular", "Fuente",
+  "Fecha de levantamiento", "Población objetivo", "Tamaño de muestra", "Margen de error",
+  "Nivel de confianza", "Método", "Patrocinador", "Registro ante autoridad electoral", "Informe PDF",
+] as const
 
 /* ---------------- helpers ---------------- */
 
@@ -455,8 +468,7 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
       issues.push({ level: "warning", where: "Cuestionario", message: `«${questionnaire!.fileName || questionnaire!.title}»: ${match.matched} de ${match.total} preguntas emparejadas con la base${warn.length ? `; ${warn.length} con avisos: ${warn.map(r => r.columns.join("/") || r.unit).join(", ")}` : ""}.` })
     }
     // Fill ficha fields the file itself answers (row count, fieldwork dates, file-name hints); never overwrite typed ones.
-    const inferred: string[] = []
-    const put = (k: string, v: string | undefined, from: string) => { if (v && get(ficha, k) == null) { ficha.set(norm(k), v); inferred.push(`${k}: ${v} — ${from}`) } }
+    const put = (k: string, v: string | undefined, _from: string) => { if (v && get(ficha, k) == null) ficha.set(norm(k), v) }
     const hint = (f: string) => reading!.hints.find(h => h.field === f)
     const qHints = questionnaire ? fileNameHints(questionnaire.title) : []
     const qh = (f: string) => qHints.find(h => h.field === f)?.value
@@ -467,7 +479,6 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
     put("Fecha de levantamiento", hint("Fecha de levantamiento")?.value, hint("Fecha de levantamiento")?.from ?? "")
     const month = hint("Mes")?.value
     put("Fecha de publicación", reading.fieldwork?.to ?? (month ? `${month}-01` : undefined), reading.fieldwork ? "último día de levantamiento; cámbiela por la fecha real de publicación" : hint("Mes")?.from ?? "")
-    if (inferred.length) issues.push({ level: "warning", where: "Ficha deducida", message: `${inferred.join(" · ")}. Confírmelo antes de publicar.` })
   }
   else issues.push({ level: "error", where: "Archivo", message: "Falta la hoja «Resultados» (resultados agregados) o «Datos» (una fila por entrevista)." })
 
@@ -499,8 +510,6 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
     }
     return { label, value: text(v) }
   })
-  const missing = fichaOut.filter(f => !f.value).map(f => f.label)
-  if (missing.length) issues.push({ level: "warning", where: "Ficha", message: `Campos vacíos (se mostrarán «Por confirmar»): ${missing.join(", ")}.` })
   if (format === "datos" && respondents && typeof n === "number" && Math.abs(n - respondents) > 0) {
     issues.push({ level: "warning", where: "Ficha", message: `«Tamaño de muestra» dice ${n} pero la hoja Datos tiene ${respondents} filas.` })
   }
@@ -522,5 +531,8 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
     pdfUrl: text(get(ficha, "Informe PDF", "PDF") ?? "") || undefined,
     sections, preview,
   }
-  return { poll, issues, stats: { questions: blocks.filter(x => x.b!.kind !== "profile").length, sections: sections.length, format, respondents }, reading, match }
+  const fields: Record<string, string> = Object.fromEntries(FORM_FIELDS.map(k => [k, text(get(ficha, k) ?? "")]))
+  fields["Fecha de publicación"] = published ?? fields["Fecha de publicación"]
+  fields["Tema"] = topic
+  return { poll, issues, stats: { questions: blocks.filter(x => x.b!.kind !== "profile").length, sections: sections.length, format, respondents }, reading, match, fields }
 }

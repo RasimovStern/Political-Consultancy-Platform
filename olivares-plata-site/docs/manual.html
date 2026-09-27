@@ -107,7 +107,7 @@
     </div>
     <span class="eyebrow">Manual · versión septiembre 2026</span>
     <h1>How to use the site</h1>
-    <p>Where to open it, how to turn a raw poll file into a published poll page, and how to run and deploy the code. Written for the Olivares Plata team and for whoever maintains the site.</p>
+    <p>Where to open it, how to turn a poll file into a published poll page, and how to run and deploy the code. Written for the Olivares Plata team and for whoever maintains the site.</p>
   </div>
 </header>
 
@@ -120,9 +120,7 @@
       <li><a href="#upload">Publish a poll</a></li>
       <li><a href="#questionnaire">Add the questionnaire</a></li>
       <li><a href="#example">Worked example</a></li>
-      <li><a href="#reading">How files are read</a></li>
       <li><a href="#charts">Which chart, when</a></li>
-      <li><a href="#datafiles">Data and election files</a></li>
       <li><a href="#press">Press notes</a></li>
       <li><a href="#preview">Preview vs. real site</a></li>
       <li><a href="#dev">For the developer</a></li>
@@ -164,104 +162,68 @@
           <tr><td>Inicio</td><td>logo</td><td>Who the firm is, latest polls, press</td><td>Provisional until the client's templates arrive</td></tr>
           <tr><td>Encuestas</td><td>Encuestas</td><td>The poll archive: filter by topic, state and year</td><td>Sonora has real data; the rest are placeholders</td></tr>
           <tr><td>Poll page</td><td>click a poll</td><td>Charts, ficha técnica, «Cómo citar», PDF</td><td>Working</td></tr>
-          <tr><td>Prácticas</td><td>Prácticas</td><td>Polling, strategy, communication</td><td>Waiting for the client's texts and images</td></tr>
+          <tr><td>Prácticas</td><td>Prácticas</td><td>The three practices with their icons, and the Sonora poll as a worked case</td><td>Practice texts provisional until the client confirms them</td></tr>
           <tr><td>Artículos, Entrevistas</td><td>Media</td><td>Press coverage, links to the original</td><td>Empty until notes are added</td></tr>
           <tr><td>Nosotros</td><td>Nosotros</td><td>Team</td><td>Waiting for real photos and names</td></tr>
-          <tr><td>Contactar</td><td>Contactar</td><td>Form and office address</td><td>Form doesn't send yet (needs a destination email)</td></tr>
-          <tr><td>Administración</td><td>Administración</td><td>Staff tools: upload polls, add press notes, Wikipedia lookup</td><td>Working; needs a password before launch</td></tr>
+          <tr><td>Contactar</td><td>Contactar</td><td>Contact form</td><td>Form doesn't send yet (needs a destination)</td></tr>
+          <tr><td>Administración</td><td>Administración</td><td>Staff tools: upload a poll with its form, add press notes</td><td>Working; needs a password before launch</td></tr>
         </tbody>
       </table></div>
     </section>
 
     <section id="upload">
       <h2>Publish a poll from Excel</h2>
-      <p class="lede">You can upload the field team's base exactly as it arrives, with one row per interview and answers as numeric codes. No template is needed. The site works out what each column means, shows you what it understood, and draws the charts.</p>
+      <p class="lede">The site accepts the two formats the team already produces, each read by fixed rules. Nothing is guessed: what the file doesn't say, you type in the form.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Format</th><th>What it looks like</th></tr></thead>
+        <tbody>
+          <tr><td><b>Base de entrevistas</b></td><td>One row per interview, answers as codes, like <code>BASE_TEL_SLP_SEP2026.xlsx</code>. Columns <code>P1</code>, <code>P2</code>…; items of one question <code>P4A</code>, <code>P4B</code>…; coded open answers <code>P1_COD</code>; weight <code>POND</code>; profile <code>SEXO</code>, <code>EDAD</code>, <code>MUNICIPIO</code>, and the letter columns after the last question (<code>E</code>, <code>F</code>…). The site computes the weighted percentages.</td></tr>
+          <tr><td><b>Tabla de resultados</b></td><td>The percentages already calculated: one row per answer, columns <b>Pregunta</b>, <b>Opción</b> and <b>%</b> (optionally Sección, Tipo, Partido, Panel). That's how the Sonora poll was built.</td></tr>
+        </tbody>
+      </table></div>
       <ol class="steps">
         <li><b class="t">Open Administración</b>
-          <p>Top menu → <span class="btn">Administración</span>. On a phone: ☰ → Equipo → Administración.</p></li>
-        <li><b class="t">Drop the Excel file in the dashed box</b>
-          <p>Accepts <code>.xlsx</code>, <code>.xls</code> and <code>.csv</code>, up to 70&nbsp;MB, plus the Word questionnaire (<code>.docx</code>): drop both together or one after the other. Files are read inside your browser and never uploaded anywhere. Name files the usual way (<code>BASE_TEL_SLP_SEP2026.xlsx</code>): the site reads the method (TEL), the state (SLP) and the month (SEP2026) from the name.</p></li>
-        <li><b class="t">Read «Cómo se entendió el archivo»</b>
-          <p>A one-line summary, then every column sorted into Resultados, Perfil de la muestra, Ficha técnica, No se usan and Datos personales. Hover a column to see why. Two lists matter:</p>
-          <ul class="plain">
-            <li><b>Supuestos: confírmelos.</b> Things the site deduced, such as SEXO 1 = Hombre and category names taken from open answers. Check each one.</li>
-            <li><b>Falta para publicar.</b> What the file doesn't contain: question wording, answer labels, headline, margin of error.</li>
-          </ul></li>
-        <li><b class="t">Look at the preview below</b>
-          <p>Scroll to the gold line: «Vista previa» is exactly how the public page will look. Charts without question text carry an orange <span class="btn">texto de la pregunta pendiente</span> tag, and answers read «Opción 1, 2, 3».</p></li>
-        <li><b class="t">Download the workbook to complete</b>
-          <p><span class="btn">Descargar libro para completar</span> gives the same data (phone numbers removed) plus three sheets already filled with what the site understood:</p>
-          <ul class="plain">
-            <li><b>Preguntas</b>: write each question's wording. For a battery (P5A–P5D), the shared question goes on the P5 row and each item on its own row.</li>
-            <li><b>Etiquetas</b>: write what each code means (1 = Aprueba, 2 = Desaprueba, 99 = No sabe). Labels already there were deduced: review them.</li>
-            <li><b>Ficha</b>: headline (Titular), margin of error, confidence level, population, sponsor, real publication date.</li>
-          </ul></li>
-        <li><b class="t">Upload the completed workbook</b>
-          <p>Same box. The tags disappear, codes become words, party answers get party colours, and the ficha técnica fills in. Repeat until «Falta para publicar» only lists what you really don't have.</p></li>
+          <p>Top menu → <span class="btn">Administración</span>. On a phone: ☰ → Equipo → Administración. Both templates can be downloaded there.</p></li>
+        <li><b class="t">Drop the file (and the Word questionnaire, if you have it)</b>
+          <p><code>.xlsx</code>, <code>.xls</code> or <code>.csv</code> up to 70&nbsp;MB, plus the questionnaire (<code>.docx</code>), together or one after the other. Files are read inside your browser and never uploaded anywhere. A file in neither format is refused with a message.</p></li>
+        <li><b class="t">Complete «Datos de la encuesta»</b>
+          <p>The form starts with what the file says: state, month and method from the name (<code>BASE_TEL_SLP_SEP2026</code> → San Luis Potosí, September 2026, telefónica), sample size from the rows, fieldwork dates from <code>FECHA</code>, the Ficha sheet if there is one. Fill in the rest: headline, margin of error, confidence level, population, sponsor, PDF link. <b>Estado</b> and <b>Fecha de publicación</b> are required.</p></li>
+        <li><b class="t">Review «Preguntas»</b>
+          <p>Every chart is listed. Untick a question to leave it out, rewrite its wording, and open «Respuestas» to name the answers (codes without a label read «Opción 1, 2, 3» until you name them, or until the questionnaire does).</p></li>
+        <li><b class="t">Check the preview</b>
+          <p>Below the gold line, «Vista previa» is exactly the public page, and it updates as you type.</p></li>
         <li><b class="t">Publish</b>
-          <p><span class="btn">Guardar borrador y ver en Encuestas</span> saves it in <em>this browser only</em>, tagged «Borrador», so you can review it in context. To publish for everyone, click <span class="btn">Descargar JSON</span> and send that file to the web developer, who adds it to the site (one file in <code>src/content/</code>, one line in <code>polls.ts</code>) and redeploys.</p></li>
+          <p><span class="btn">Guardar borrador y ver en Encuestas</span> saves it in <em>this browser only</em>, tagged «Borrador». To publish for everyone, click <span class="btn">Descargar JSON para publicar</span> and send the file to the web developer, who adds it to the site and redeploys.</p></li>
       </ol>
-      <p class="note"><b>Aggregated results work too.</b> If you only have the percentages (one row per answer), use the <span class="btn">Resultados agregados</span> template at the top of Administración. That's how the Sonora poll was built.</p>
     </section>
 
     <section id="questionnaire">
       <h2>Add the questionnaire (.docx)</h2>
-      <p class="lede">The Word questionnaire is the base's codebook. With it, every chart gets the real question wording and every code its label, without filling in a workbook.</p>
+      <p class="lede">The Word questionnaire supplies the wording of each question and the name of each answer code, so there is less to type in the form.</p>
       <ul class="plain">
-        <li><b>How questions are paired:</b> Word's automatic numbering gives each question its number, so question 7 goes with column <code>P7</code>. A battery (<code>P5A–P5D</code>) matches a question with lettered items (a. b. c.) or one line per person with its own answer box. Lettered questions (B. FILTRO, D. SEXO, E., F., G.) go with the column of the same name.</li>
-        <li><b>What it reads:</b> options like «1. Aprueba&nbsp;&nbsp;2. Desaprueba&nbsp;&nbsp;3. NS/NC», special codes like «(8=Otro; 9=No sabe)», open questions («ANOTAR»), instructions in capitals (removed), who the poll is for («para el periódico LA CRÓNICA») and the method.</li>
-        <li><b>What it fixes and tells you:</b> a special code that repeats an option number («5=Otro» when option 5 is a candidate) moves to the next free number. Special codes the base numbered differently are renumbered to match the data. Codes in the data that the questionnaire doesn't define are listed.</li>
-        <li><b>What you see:</b> a «Cuestionario» card with a table: base column · question number · wording · ✓ or ⚠. Anything with ⚠ needs a look. «Ver el cuestionario completo» shows every question with its options, even before the base is uploaded.</li>
+        <li><b>Pairing:</b> question 7 goes with column <code>P7</code>; a question with lettered items (a. b. c.) goes with <code>P5A–P5D</code>; lettered questions (D. SEXO, E., F.) go with the column of the same name.</li>
+        <li><b>What it reads:</b> options («1. Aprueba 2. Desaprueba 3. NS/NC»), special codes («8=Otro; 9=No sabe»), open questions («ANOTAR»), the outlet and the method.</li>
+        <li><b>What you see:</b> under the drop box, the file name and how many questions were found in the base. Anything you change in the form wins over the questionnaire.</li>
       </ul>
-      <p class="note"><b>SLP, September 2026:</b> 24 of 24 questions matched. Five to confirm: P11 (codes 4–6 renumbered to Otro / Ninguno / NS/NC), P12–P14 (questionnaire says «5=Otro» but 5 is a candidate; taken as 6, 7, 8), P15 (code 7 exists in the base but not in the questionnaire).</p>
     </section>
 
     <section id="example">
       <h2>Worked example: San Luis Potosí, September 2026</h2>
-      <p>This is what happened with <code>BASE_TEL_SLP_SEP2026.xlsx</code>: one sheet, 41 columns and 403 interviews, with no labels and no ficha.</p>
-      <div class="example">
-        <span class="k">What the site understood</span>
-        <blockquote>403 entrevistas telefónicas, en 36 municipios de San Luis Potosí, levantadas del 2 al 4 de septiembre de 2026, ponderadas con POND. 18 preguntas para graficar (2 baterías de reactivos); 5 variables de perfil.</blockquote>
-      </div>
+      <p><code>BASE_TEL_SLP_SEP2026.xlsx</code>: one sheet, one row per interview, no labels and no ficha.</p>
       <div class="tbl"><table>
-        <thead><tr><th>Columns</th><th>Read as</th><th>Result on the page</th></tr></thead>
+        <thead><tr><th>Columns</th><th>Rule</th><th>Result on the page</th></tr></thead>
         <tbody>
-          <tr><td class="n">FOLIO</td><td>Interview ID</td><td>Ignored</td></tr>
-          <tr><td class="n">TELEFONO</td><td>Personal data</td><td>Never shown or published; removed from the workbook</td></tr>
-          <tr><td class="n">TIPO, FILTRO</td><td>Same value in every row</td><td>Ignored</td></tr>
-          <tr><td class="n">FECHA</td><td>Fieldwork date</td><td>Ficha: «2 al 4 de septiembre de 2026»</td></tr>
+          <tr><td class="n">FOLIO, TIPO, FILTRO</td><td>Control columns</td><td>Not charted</td></tr>
+          <tr><td class="n">TELEFONO</td><td>Personal data</td><td>Never used or published</td></tr>
+          <tr><td class="n">FECHA</td><td>Fieldwork date</td><td>Form: «2 al 4 de septiembre de 2026»</td></tr>
           <tr><td class="n">POND</td><td>Weight</td><td>Weighted percentages</td></tr>
-          <tr><td class="n">P1 + P1_COD</td><td>Open answer + its coding</td><td>Ranking: Inseguridad 55, Corrupción 12, Agua 9 … and four real quotes</td></tr>
-          <tr><td class="n">P5A–D, P10A–H</td><td>Batteries</td><td>One stacked chart each</td></tr>
-          <tr><td class="n">99</td><td>No sabe / No contesta</td><td>Grey, always last</td></tr>
-          <tr><td class="n">MUNICIPIO, SEXO, EDAD, E, F, G</td><td>Who was interviewed</td><td>«Perfil de la muestra», separate from results</td></tr>
+          <tr><td class="n">P1 + P1_COD</td><td>Open answer + its coding</td><td>Ranking by size, with real quotes</td></tr>
+          <tr><td class="n">P4A–C, P6A–D</td><td>Items of one question</td><td>One grouped chart each</td></tr>
+          <tr><td class="n">98, 99</td><td>No sabe / No contesta</td><td>Grey, always last</td></tr>
+          <tr><td class="n">MUNICIPIO, SEXO, EDAD, E, F</td><td>Sample profile</td><td>«Perfil de la muestra», after the results</td></tr>
         </tbody>
       </table></div>
-      <p>With the questionnaire added, the same file gives 16 charts in five sections (Agenda pública, Gobierno y evaluación, Preferencia electoral, Imagen de personajes, Perfil de la muestra). The three careos P12–P14 become one chart with party colours, and the opinion of the eight people (P10A–H) becomes a positive/negative chart sorted by balance.</p>
-      <p class="note"><b>Something to raise with whoever weighted the data.</b> 12 interviews have POND = 0, and the weights run from 0 to 11.14. The effective sample is about 158 of 403 (Kish), so the real margin of error is wider than 403 interviews suggests. The site flags this under «Supuestos».</p>
-    </section>
-
-    <section id="reading">
-      <h2>How files are read</h2>
-      <p>The site recognises columns by their name, their values and their position. What it can't know for sure, it lists as an assumption.</p>
-      <div class="tbl"><table>
-        <thead><tr><th>It looks for</th><th>Examples it recognises</th></tr></thead>
-        <tbody>
-          <tr><td>Interview ID</td><td><code>FOLIO</code>, <code>ID</code>, <code>CUESTIONARIO</code>, or any column with a different number in every row</td></tr>
-          <tr><td>Personal data</td><td><code>TELEFONO</code>, <code>CELULAR</code>, <code>NOMBRE</code>, <code>CORREO</code>, 10-digit numbers, e-mail addresses</td></tr>
-          <tr><td>Weight</td><td><code>POND</code>, <code>PONDERADOR</code>, <code>PESO</code>, <code>FACTOR</code></td></tr>
-          <tr><td>Date</td><td><code>FECHA</code>, including Excel's date numbers (46267 = 2 Sep 2026)</td></tr>
-          <tr><td>Place</td><td><code>MUNICIPIO</code>, <code>LOCALIDAD</code>, <code>SECCION</code>, <code>DISTRITO</code></td></tr>
-          <tr><td>Profile</td><td><code>SEXO</code>, <code>EDAD</code>, <code>ESCOLARIDAD</code>, <code>OCUPACION</code>, <code>INGRESO</code>, and short columns after the last question (<code>E</code>, <code>F</code>, <code>G</code>)</td></tr>
-          <tr><td>Questions</td><td><code>P1</code>, <code>P12</code>, <code>Q3</code>, <code>PREG4</code>; batteries <code>P5A</code>, <code>P5B</code>…</td></tr>
-          <tr><td>Open answers</td><td>A text column with a coded partner: <code>P1</code> + <code>P1_COD</code></td></tr>
-          <tr><td>Missing codes</td><td>98, 99, 999 next to regular codes 1–8</td></tr>
-          <tr><td>File name</td><td>States (<code>SLP</code>, <code>SON</code>, <code>EDOMEX</code>, <code>MICH</code>…), months (<code>SEP2026</code>), method (<code>TEL</code>, <code>VIV</code>, <code>ONLINE</code>)</td></tr>
-        </tbody>
-      </table></div>
-      <p>It also repairs broken accents («estÃ©» → «esté») that appear when a file was saved with the wrong encoding.</p>
-      <h3>Optional «Tipo» values in the Preguntas sheet</h3>
-      <p><code>partidos</code> party bars · <code>dividido</code> one 100% bar · <code>escala</code> keep answer order · <code>abierta</code> / <code>ranking</code> sort by size · <code>batería</code> group items · <code>perfil</code> move to the sample profile · <code>omitir</code> leave out.</p>
+      <p>With the questionnaire added, questions get their wording and answers their names; the careos become one chart with party colours and the opinion battery a positive/negative chart.</p>
     </section>
 
     <section id="charts">
@@ -282,24 +244,10 @@
       <p class="soft">Charts show whole numbers, as the press prints them. «Ver tabla» under each chart shows the exact figures with one decimal.</p>
     </section>
 
-    <section id="datafiles">
-      <h2>Data and election files</h2>
-      <p class="lede">Administración also opens files that aren't polls, such as World Bank or INEGI tables and election results. Every file starts with the same «Cómo se entendió el archivo» panel: a summary, the columns grouped by role, and what was assumed. Every chart comes with its statistics.</p>
-      <div class="tbl"><table>
-        <thead><tr><th>File</th><th>Views</th><th>Statistics shown</th></tr></thead>
-        <tbody>
-          <tr><td>Countries or states × years (e.g. World Bank population)</td><td>Evolución (up to 6 series) · Ranking of any year</td><td>A written reading of each line; first and last value, total change, annual growth rate, minimum and maximum with year, mean, median, standard deviation, linear trend and R², largest rise and fall, years with data. In the ranking: distribution (median, Q1–Q3, extremes, top-10 share) and each highlighted row's place and percentile.</td></tr>
-          <tr><td>One country × many indicators (e.g. <code>API_MEX…</code>, 1,498 indicators)</td><td>Indicador (search, 24 topics) · Panorama (every indicator's latest value and 10-year change)</td><td>The same series statistics, the indicator's definition and source. Indicators with different units never share a chart; percentages change in points.</td></tr>
-          <tr><td>Election results (e.g. GERDA municipal elections)</td><td>Resultado · Evolución · Ranking · Total</td><td>Winner and margin, effective number of parties, turnout and its rank, change since the previous election, per-party statistics over time, distribution in rankings, and how many units each party wins.</td></tr>
-        </tbody>
-      </table></div>
-      <p class="soft">Turnout given as 0–1 is shown as a percentage (0.8 → 80%). When a file has CDU/CSU and also CDU and CSU, results show the union only, so nothing is counted twice.</p>
-    </section>
-
     <section id="press">
       <h2>Press notes and interviews</h2>
-      <p>In Administración → <span class="btn">Agregar nota de prensa</span>, paste the article or video link. Headline, image, outlet, country, date and a short summary (the article's key sentences, in its original language) fill in by themselves. Edit anything you like, for example translate the headline into Spanish; your edits are never overwritten by «Volver a leer». If a site blocks the lookup (paywalls), a yellow box asks you to paste the article text instead. Notes save in this browser; <span class="btn">Descargar JSON para publicar</span> gives the file for the developer.</p>
-      <p class="soft">No AI service is used anywhere on the site, and no API key is needed.</p>
+      <p>In Administración → <span class="btn">Agregar nota de prensa</span>, fill in the form: type (article or interview), headline, outlet, date, link to the original, an optional summary and an optional image (uploaded from your computer). The card on the right shows how it will look in Medios. Notes save in this browser; <span class="btn">Descargar JSON para publicar</span> gives the file for the developer.</p>
+      <p class="soft">The site calls no outside service: no AI, no Wikipedia, no link lookups, no maps, and the fonts are bundled with the site.</p>
     </section>
 
     <section id="preview">
@@ -310,8 +258,6 @@
           <tr><td>Who can open it</td><td>You, and people you share it with</td><td>Everyone</td></tr>
           <tr><td>Direct links to a page</td><td>No, use the menu</td><td>Yes</td></tr>
           <tr><td>Downloads</td><td>Ask you to confirm first</td><td>Normal</td></tr>
-          <tr><td>Práctica images</td><td>Stand-in crops of the hero</td><td>Photos (to be replaced by the client's)</td></tr>
-          <tr><td>Press link lookup</td><td>The page can't be opened from the preview: paste the article text for the summary, and the photo with Ctrl+V</td><td>Automatic on paste, via <code>/api/preview</code></td></tr>
           <tr><td>Drafts</td><td colspan="2">Saved only in the browser that made them, on both</td></tr>
         </tbody>
       </table></div>
@@ -322,15 +268,15 @@
       <h3>Run it</h3>
 <pre>cd olivares-plata-site
 npm ci
-npm run dev          # http://localhost:5173, with /api endpoints
-npm test             # importer, Wikipedia and press tests
+npm run dev          # http://localhost:5173
+npm test             # importer tests
 npm run build        # → dist/  (the files to host)
 npm run build:preview  # → dist-preview/olivares-plata.html (the claude.ai preview)</pre>
       <h3>Deploy</h3>
       <ul class="plain">
-        <li>Host <code>dist/</code> on Netlify or Vercel. The serverless functions are in <code>netlify/functions/</code> and <code>api/</code>.</li>
+        <li>Host <code>dist/</code> on any static host (Netlify, Vercel, Cloudflare Pages…). There are no server functions.</li>
         <li>Add an SPA fallback so direct links work: on Netlify a <code>_redirects</code> file with <code>/*  /index.html  200</code>, on Vercel a rewrite to <code>/index.html</code>. It isn't in the repo yet.</li>
-        <li><b>Protect <code>/admin</code> and <code>/api/*</code></b> with the host's password or access control before launch.</li>
+        <li><b>Protect <code>/admin</code></b> with the host's password or access control before launch.</li>
       </ul>
       <h3>Publish a poll from its JSON</h3>
 <pre>src/content/san-luis-potosi-septiembre-2026.ts   ← export const SLP_2026_09: Poll = { …JSON… }
@@ -338,26 +284,24 @@ src/content/polls.ts                              ← add SLP_2026_09 to POLLS</
       <h3>Where things are</h3>
       <div class="tbl"><table>
         <tbody>
-          <tr><td class="n">src/lib/survey-interpreter.ts</td><td>Reads what each column of a raw base means</td></tr>
-          <tr><td class="n">src/lib/survey-import.ts</td><td>Turns a file into a poll page and picks the charts</td></tr>
-          <tr><td class="n">src/lib/codebook-template.ts</td><td>The «libro para completar»</td></tr>
+          <tr><td class="n">src/lib/survey-interpreter.ts</td><td>Fixed column rules for the interview base</td></tr>
+          <tr><td class="n">src/lib/survey-import.ts</td><td>Turns either format into a poll page and picks the charts</td></tr>
+          <tr><td class="n">src/lib/poll-edits.ts</td><td>Applies the form's question edits</td></tr>
           <tr><td class="n">src/lib/docx.ts, questionnaire.ts</td><td>Reads Word questionnaires and pairs them with the base</td></tr>
-          <tr><td class="n">src/lib/stats.ts</td><td>Statistics and number formatting for every explorer</td></tr>
+          <tr><td class="n">src/pages/admin.tsx</td><td>The upload form</td></tr>
           <tr><td class="n">src/components/charts/charts.tsx</td><td>All poll charts</td></tr>
-          <tr><td class="n">src/components/survey-reading.tsx</td><td>«Cómo se entendió el archivo» panel</td></tr>
           <tr><td class="n">src/content/</td><td>Published polls and press notes</td></tr>
           <tr><td class="n">ADMIN-IMPORT.md</td><td>Technical reference for the importer</td></tr>
         </tbody>
       </table></div>
-      <p class="note"><b>Tests:</b> everything passes except one check that needs <code>test/fixtures/municipal_unharm.xlsx</code> (the unharmonized GERDA file, 98,330 rows; the harmonized <code>municipal_harm.xlsx</code> is a different file). It is reported as one failure and the rest of the suite still runs.</p>
     </section>
 
     <section id="checklist">
       <h2>Before launch</h2>
       <ul class="check">
-        <li>Password on <code>/admin</code> and <code>/api/*</code></li>
+        <li>Password on <code>/admin</code></li>
         <li>SPA fallback on the host</li>
-        <li>Contact form destination email, phone and email on Contactar</li>
+        <li>Where contact-form messages should go</li>
         <li>Privacy notice text (Aviso de privacidad, required under the LFPDPPP)</li>
         <li>Real team on Nosotros; práctica texts and images</li>
         <li>Remove placeholder polls from Encuestas, or show them as one «Próximamente» line</li>
@@ -366,6 +310,6 @@ src/content/polls.ts                              ← add SLP_2026_09 to POLLS</
       </ul>
     </section>
 
-    <footer>Olivares Plata y Consultores, S.A. de C.V. · San Juan 201, Plazas de San Buenaventura, 50110 Toluca de Lerdo, Méx.</footer>
+    <footer>Olivares Plata y Consultores, S.A. de C.V.</footer>
   </main>
 </div>
