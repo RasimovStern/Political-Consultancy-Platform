@@ -307,7 +307,7 @@ export function interpret(sheet: SheetIn, opts: { fileName?: string; codebook?: 
   const sexo = cols.find(c => /^(sexo|sex|genero|gender)$/.test(norm(c.name)))
   if (sexo?.codes && !codebook.get(norm(sexo.name)) && sexo.codes.map(x => x.code).join() === "1,2") {
     sexo.codes[0].label = "Hombre"; sexo.codes[1].label = "Mujer"
-    assumptions.push(`${sexo.name}: se usó la convención del INEGI (1 = Hombre, 2 = Mujer).`)
+    assumptions.push(`${sexo.name}: se leyó 1 = Hombre, 2 = Mujer.`)
   }
   if (weight?.zero) assumptions.push(`${weight.zero} ${weight.zero === 1 ? "entrevista tiene" : "entrevistas tienen"} ${weight.column} = 0: no cuentan en ningún porcentaje. ¿Es intencional (fuera de cuota) o un error del ponderador?`)
   if (weight && weight.nEff < nEffWarn(N)) assumptions.push(`El ponderador es muy desigual (de ${fmt(weight.min)} a ${fmt(weight.max)}): la muestra efectiva es de unas ${Math.round(weight.nEff)} entrevistas de ${N}, y el margen de error real es mayor que el de una muestra simple.`)

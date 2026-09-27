@@ -23,7 +23,7 @@ const failed = (where: string, message: string): ImportResult => ({ poll: null, 
 
 const CHART: Record<Block["kind"], string> = {
   "party-bars": "Barras por partido", "party-hbars": "Barras por partido", careos: "Careos", rank: "Ranking", split: "Barra dividida",
-  balance: "Positiva / negativa", dist: "Barras", stack: "Barras apiladas", profile: "Perfil de la muestra", line: "Línea", values: "Barras",
+  balance: "Positiva / negativa", dist: "Barras", stack: "Barras apiladas", profile: "Perfil de la muestra",
 }
 const HINT: Partial<Record<(typeof FORM_FIELDS)[number], string>> = {
   "Título": "Se arma solo: Encuesta Estado | Mes Año", "Titular": "La frase principal de la encuesta", "Fuente": "Olivares Plata Consultores",

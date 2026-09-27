@@ -3,7 +3,6 @@ import { AlertTriangle, Table2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { pct, signed } from "@/lib/format"
 import { PARTIES, type Block, type Row } from "@/content/types"
-import { LineChart, ValueBars } from "@/components/charts/data-charts"
 
 /* ------------------------------------------------------------------ *
  * Chart grammar (after DW's election graphics):
@@ -404,8 +403,6 @@ function Profile({ b, source }: { b: Extract<Block, { kind: "profile" }>; source
 
 export function ChartBlock({ block, source }: { block: Block; source: string }) {
   switch (block.kind) {
-    case "line": return <LineChart b={block} source={block.source ?? source} />
-    case "values": return <ValueBars b={block} source={block.source ?? source} />
     case "party-bars": return <PartyBars b={block} source={source} />
     case "careos": return <Careos b={block} source={source} />
     case "party-hbars": return <PartyHBars b={block} source={source} />

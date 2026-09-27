@@ -434,7 +434,7 @@ function buildBlock(q: RawQ, issues: Issue[]): Block | null {
       return { kind, id, question: q.question, rows: rows.map(r => ({ ...r, tone: tone(r) })),
         flag: bad ? `Las respuestas suman ${Math.round(s * 10) / 10}%. No se dibuja la gráfica hasta confirmar las cifras.` : undefined }
     }
-    default: return null   // "line"/"values" come from general data tables, not poll templates
+    default: return null
   }
 }
 
