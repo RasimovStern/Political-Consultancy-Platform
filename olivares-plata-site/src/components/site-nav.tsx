@@ -5,6 +5,7 @@ import { ArrowRight, Lock, Menu, Newspaper, PlayCircle, X } from "lucide-react"
 import { IconEncuestas, IconEstrategia, IconMensaje } from "@/components/practice-icons"
 import { cn } from "@/lib/utils"
 import { LogoMark } from "@/components/logo"
+import { useProximityGlow } from "@/hooks/use-proximity-glow"
 import { POLLS } from "@/content/polls"
 import {
   NavigationMenu, NavigationMenuContent, NavigationMenuItem, NavigationMenuLink, NavigationMenuList,
@@ -56,6 +57,7 @@ export function SiteNav() {
   const [navKey, setNavKey] = useState(key)
   if (navKey !== key) { setNavKey(key); setMenu(null); setOpen(false) }
   const latest = POLLS.slice(0, 4)
+  const logoRef = useProximityGlow<HTMLAnchorElement>(180)
 
   useEffect(() => {
     setOpen(false)
@@ -77,7 +79,7 @@ export function SiteNav() {
       className={cn("nav-enter fixed inset-x-0 top-0 z-50 flex items-center justify-between gap-4 border-b px-5 text-cream transition-[background-color,border-color,padding] duration-150 ease-out md:px-8",
         solid || open ? "border-white/10 bg-night pt-[calc(env(safe-area-inset-top,0px)+10px)] pb-2.5"
                       : "border-transparent bg-transparent pt-[calc(env(safe-area-inset-top,0px)+18px)] pb-4")}>
-      <Link to="/" className="flex items-center gap-3 no-underline" aria-label="Olivares Plata, inicio">
+      <Link ref={logoRef} to="/" className="logo-glow flex items-center gap-3 no-underline" aria-label="Olivares Plata, inicio">
         <span className={cn("block origin-left transition-transform duration-300 ease-out", solid ? "scale-[.78]" : "scale-100")}><LogoMark size={44} /></span>
         <span className={cn("grid leading-tight transition-transform duration-300 ease-out", solid ? "-translate-x-2" : "")}>
           <span className="whitespace-nowrap text-[15px] font-semibold tracking-[.05em]">OLIVARES PLATA</span>

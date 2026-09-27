@@ -1,9 +1,12 @@
-/** Olivares Plata mark, redrawn from the Figma draft: navy open ring + gold half-disc. */
-export function LogoMark({ size = 44 }: { size?: number }) {
+/**
+ * Olivares Plata mark, redrawn from the Figma draft: navy open ring + gold half-disc.
+ * The parts carry classes (.logo-ring, .logo-disc) so the intro can draw them and the nav can light them.
+ */
+export function LogoMark({ size = 44, className }: { size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true">
-      <path d="M26 4.1A20 20 0 1 0 26 43.9" fill="none" stroke="#2E3A9C" strokeWidth="7" strokeLinecap="butt" />
-      <path d="M29 8a16 16 0 0 1 0 32Z" fill="#F2CF3A" />
+    <svg width={size} height={size} viewBox="0 0 48 48" aria-hidden="true" className={className}>
+      <path className="logo-ring" pathLength={1} d="M26 4.1A20 20 0 1 0 26 43.9" fill="none" stroke="#2E3A9C" strokeWidth="7" strokeLinecap="butt" />
+      <path className="logo-disc" d="M29 8a16 16 0 0 1 0 32Z" fill="#F2CF3A" />
     </svg>
   )
 }
