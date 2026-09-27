@@ -1,30 +1,75 @@
-import { useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type ReactNode, type SVGProps } from "react"
 import { Link, NavLink } from "react-router-dom"
-import { ExternalLink, MapPin, Newspaper, PlayCircle, Plus } from "lucide-react"
+import { ArrowRight, ExternalLink, MapPin, Newspaper, PlayCircle, Plus } from "lucide-react"
 import { PressCard } from "@/components/press-card"
 import { allPress } from "@/content/press"
 import { Hero } from "@/components/hero"
 import { ADDRESS, Container } from "@/components/layout"
-import { Component as ParallaxFeatures, type FeatureSection } from "@/components/ui/parallax-scroll-feature-section"
+import CombinedFeaturedSection from "@/components/ui/combined-featured-section"
+import { IconAnalisis, IconDatos, IconEncuestas, IconEstrategia, IconMedios, IconMensaje, IconMonitoreo, IconOpinion } from "@/components/practice-icons"
 import { cn } from "@/lib/utils"
 
-const PRACTICAS: FeatureSection[] = [
-  { id: 1, title: "Encuestas", reverse: false,
-    description: "Texto pendiente del cliente. Sondeos de intención de voto, aprobación y agenda pública por estado.",
-    imageUrl: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=800&q=80&fm=jpg&fit=crop" },
-  { id: 2, title: "Estrategia política", reverse: true,
-    description: "Texto pendiente del cliente. Análisis del contexto electoral y diseño de estrategia.",
-    imageUrl: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&q=80&fm=jpg&fit=crop" },
-  { id: 3, title: "Comunicación", reverse: false,
-    description: "Texto pendiente del cliente. Mensaje, preparación para medios y monitoreo.",
-    imageUrl: "https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=800&q=80&fm=jpg&fit=crop" },
+type Practice = { area: "Encuestas" | "Estrategia" | "Comunicación"; title: string; text: string; Icon: (p: SVGProps<SVGSVGElement>) => ReactNode }
+
+// Each description restates the firm's own service lines (nav, Figma, PRODUCT.md); final wording pending from the client.
+const PRACTICAS: Practice[] = [
+  { area: "Encuestas", title: "Encuestas estatales", Icon: IconEncuestas, text: "Intención de voto, aprobación y agenda pública, estado por estado." },
+  { area: "Encuestas", title: "Opinión pública", Icon: IconOpinion, text: "Qué piensa la ciudadanía de su gobierno, sus servicios y los temas del momento." },
+  { area: "Encuestas", title: "Datos y reportes", Icon: IconDatos, text: "Resultados legibles: ficha técnica, gráficas e informe de cada estudio." },
+  { area: "Estrategia", title: "Estrategia electoral", Icon: IconEstrategia, text: "Rutas de decisión para una campaña, a partir del contexto y del electorado." },
+  { area: "Estrategia", title: "Análisis de contexto", Icon: IconAnalisis, text: "Lectura del escenario político, sus actores y sus riesgos, para decidir a tiempo." },
+  { area: "Comunicación", title: "Mensaje", Icon: IconMensaje, text: "Qué decir y cómo decirlo, construido sobre lo que responde la gente." },
+  { area: "Comunicación", title: "Preparación para medios", Icon: IconMedios, text: "Entrevistas, debates y conferencias con la vocería preparada." },
+  { area: "Comunicación", title: "Monitoreo", Icon: IconMonitoreo, text: "Seguimiento de notas, entrevistas y conversación pública." },
 ]
 
+/** Adds .is-in once the element is on screen (icons draw in). No observer, no wait. */
+function useInView<T extends Element>() {
+  const ref = useRef<T>(null)
+  const [inView, setInView] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || typeof IntersectionObserver === "undefined") { setInView(true); return }
+    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setInView(true); io.disconnect() } }, { threshold: 0.2 })
+    io.observe(el); return () => io.disconnect()
+  }, [])
+  return [ref, inView] as const
+}
+
 export function PracticasPage() {
+  const [gridRef, gridIn] = useInView<HTMLUListElement>()
   return (
     <>
       <Hero eyebrow="Lo que hacemos" title="Prácticas" />
-      <section className="bg-night text-cream"><ParallaxFeatures sections={PRACTICAS} showIntro={false} showOutro={false} /></section>
+      <section aria-labelledby="practicas-intro" className="bg-ground py-16 md:py-24">
+        <Container className="grid justify-items-center gap-12 md:gap-16">
+          <div className="grid max-w-[46rem] justify-items-center gap-4 text-center">
+            <span className="font-mono text-xs uppercase tracking-[.18em] text-navy">Política · Opinión pública · Comunicación</span>
+            <h2 id="practicas-intro" className="m-0 text-balance text-2xl font-normal leading-snug text-ink md:text-[2rem]">
+              Medimos lo que piensa la gente, lo traducimos en estrategia y lo comunicamos, <span className="text-ink-soft">para gobiernos, candidaturas, partidos e instituciones.</span>
+            </h2>
+          </div>
+
+          <ul ref={gridRef} className={cn("m-0 grid w-full list-none grid-cols-2 border-t border-line p-0 lg:grid-cols-4", gridIn && "is-in")}>
+            {PRACTICAS.map(({ area, title, text, Icon }, i) => (
+              <li key={title}
+                className="group grid content-start justify-items-center gap-3 border-b border-line px-3 py-8 text-center sm:px-5 sm:py-9 [&:nth-child(odd)]:border-r lg:border-r lg:[&:nth-child(4n)]:border-r-0">
+                <Icon className="icon-draw mb-2 size-12 sm:size-14 text-navy transition-transform duration-300 ease-out group-hover:-translate-y-1" style={{ "--d": `${i * 90}ms` } as CSSProperties} />
+                <span className="font-mono text-[11px] uppercase tracking-[.14em] text-ink-soft">{area}</span>
+                <h3 className="m-0 text-balance text-[13px] font-semibold uppercase tracking-[.08em] text-ink sm:text-[15px]">{title}</h3>
+                <p className="m-0 max-w-[26ch] text-sm leading-relaxed text-ink-soft sm:text-[15px]">{text}</p>
+              </li>))}
+          </ul>
+
+          <div className="grid justify-items-center gap-4">
+            <Link to="/encuestas" className="inline-flex items-center gap-2 rounded-xs bg-night px-7 py-3.5 text-[15px] font-semibold text-cream no-underline transition-colors hover:bg-navy">
+              Ver encuestas publicadas <ArrowRight size={16} className="text-gold" />
+            </Link>
+            <p className="m-0 font-mono text-xs text-ink-soft">Descripciones provisionales: texto final pendiente del cliente.</p>
+          </div>
+        </Container>
+      </section>
+      <CombinedFeaturedSection />
       <section className="bg-navy text-white">
         <Container className="flex flex-wrap items-center justify-between gap-5 py-10">
           <p className="m-0 text-2xl font-semibold">¿Tiene un proyecto?</p>
