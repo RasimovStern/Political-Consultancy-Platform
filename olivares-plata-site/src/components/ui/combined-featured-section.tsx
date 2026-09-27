@@ -6,6 +6,7 @@ import { AreaChart, Area, XAxis, YAxis, CartesianGrid } from "recharts"
 import * as RechartsPrimitive from "recharts"
 import { Card } from "@/components/ui/card"
 import { cn } from "@/lib/utils"
+import { LogoMark } from "@/components/logo"
 import { SONORA_2026_07 } from "@/content/sonora-2026-07"
 import type { Block } from "@/content/types"
 import mexicoDots from "@/content/generated/mexico-dots.json"
@@ -89,7 +90,6 @@ export default function CombinedFeaturedSection() {
           <FeatureCard
             to="/encuestas"
             icon={<Table2 className="size-4 text-navy" />}
-            image="https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=480&q=70&fm=jpg&fit=crop"
             title="Encuestas"
             subtitle="Resultados completos."
             description="Cada estudio con su ficha técnica, gráficas y el informe en PDF."
@@ -97,7 +97,6 @@ export default function CombinedFeaturedSection() {
           <FeatureCard
             to="/medios/articulos"
             icon={<Newspaper className="size-4 text-navy" />}
-            image="https://images.unsplash.com/photo-1504711434969-e33886168f5c?w=480&q=70&fm=jpg&fit=crop"
             title="Medios"
             subtitle="En la prensa."
             description="Notas y entrevistas que citan nuestros estudios."
@@ -109,7 +108,7 @@ export default function CombinedFeaturedSection() {
 }
 
 // ----------------- Feature Card Component -------------------
-function FeatureCard({ to, icon, image, title, subtitle, description }: { to: string; icon: React.ReactNode; image: string; title: string; subtitle: string; description: string }) {
+function FeatureCard({ to, icon, title, subtitle, description }: { to: string; icon: React.ReactNode; title: string; subtitle: string; description: string }) {
   return (
     <Link to={to} className="group relative flex min-h-64 flex-col gap-3 border border-line bg-background p-6 text-ink no-underline transition-colors hover:bg-surface md:border-l-0 [&+&]:max-sm:border-t-0 sm:[&+&]:border-l-0">
       <div className="flex items-center gap-4">
@@ -126,13 +125,16 @@ function FeatureCard({ to, icon, image, title, subtitle, description }: { to: st
       </div>
 
       {/* Card pinned to bottom right */}
-      <Card className="absolute bottom-0 right-0 h-20 w-24 gap-0 overflow-hidden border-8 border-b-0 border-r-0 border-background p-0 py-0 transition-colors group-hover:border-surface sm:h-28 sm:w-32 md:h-32 md:w-40">
-        <img src={image} alt="" loading="lazy" onError={e => { e.currentTarget.style.visibility = "hidden" }} className="size-full object-cover grayscale-[35%] transition-[filter] duration-300 group-hover:grayscale-0" />
+      <Card className="absolute bottom-0 right-0 h-28 w-32 gap-0 overflow-hidden border-8 border-b-0 border-r-0 border-background p-0 py-0 transition-colors group-hover:border-surface md:h-32 md:w-40">
+        {/* The mark on a light brand gradient (ground → sky), so the navy ring and gold half-disc keep their contrast. */}
+        <div className="grid size-full place-items-center bg-[linear-gradient(135deg,#FFFFFF_0%,#EEF1F6_42%,#8EC5EA_100%)] pb-9 pr-9 md:pb-5 md:pr-5 transition-[background-position] duration-500 [background-size:160%_160%] [background-position:0%_0%] group-hover:[background-position:100%_100%]">
+          <span className="block size-12 transition-transform duration-500 ease-out group-hover:scale-110 md:size-16 [&>svg]:size-full"><LogoMark size={64} /></span>
+        </div>
       </Card>
 
       {/* Arrow icon on top of Card */}
-      <div className="absolute bottom-2 right-2 z-10 flex items-center gap-2 border border-line bg-background p-3 transition-transform duration-300 group-hover:-rotate-45 group-focus-visible:-rotate-45">
-        <ArrowRight className="size-4 text-navy" />
+      <div className="absolute bottom-2 right-2 z-10 flex items-center gap-2 border border-line bg-background p-3">
+        <ArrowRight className="size-4 text-navy transition-transform duration-300 group-hover:-rotate-45 group-focus-visible:-rotate-45" />
       </div>
     </Link>
   )
