@@ -22,8 +22,6 @@ npm test               # importer tests
 npm run lint           # oxlint
 ```
 
----
-
 ## What has been built
 
 ### 1. Design system and site frame

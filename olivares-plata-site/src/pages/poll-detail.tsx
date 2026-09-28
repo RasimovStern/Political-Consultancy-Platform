@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { ADMIN_HREF } from "@/lib/admin-href"
 import { Link, useParams } from "react-router-dom"
 import { ArrowLeft, Check, Copy, FileDown } from "lucide-react"
 import { Hero } from "@/components/hero"
@@ -21,7 +22,7 @@ export function PollDetailPage() {
         <div className="border-b border-gold/60 bg-gold/25">
           <Container className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
             <span><b>Borrador</b> importado de «{poll.fileName}». Solo se ve en este navegador; aún no está publicado.</span>
-            <Link to="/admin" className="font-medium text-navy">Volver a Administración</Link>
+            <a href={ADMIN_HREF} className="font-medium text-navy">Volver a Administración</a>
           </Container>
         </div>)}
       <PollBody poll={poll} />

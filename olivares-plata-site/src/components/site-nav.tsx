@@ -5,6 +5,7 @@ import { ArrowRight, Lock, Menu, Newspaper, PlayCircle, X } from "lucide-react"
 import { IconEncuestas, IconEstrategia, IconMensaje } from "@/components/practice-icons"
 import { cn } from "@/lib/utils"
 import { LogoMark } from "@/components/logo"
+import { ADMIN_HREF } from "@/lib/admin-href"
 import { useProximityGlow } from "@/hooks/use-proximity-glow"
 import { POLLS } from "@/content/polls"
 import {
@@ -148,7 +149,7 @@ export function SiteNav() {
           </NavigationMenuItem>
           <NavigationMenuItem style={{ "--i": 4 } as React.CSSProperties}>
             {/* Staff entry: upload an Excel poll and get the charts (/admin) */}
-            <NavigationMenuLink render={<Link to="/admin" />} aria-label="Administración: subir encuesta"
+            <NavigationMenuLink render={<a href={ADMIN_HREF} />} aria-label="Administración: subir encuesta"
               className={cn(navigationMenuTriggerStyle(), onDark, "flex-row items-center gap-1.5 no-underline", is("/admin") && activeBar)}>
               <Lock className="size-3.5 !text-sky" /><span className="lg:hidden">Admin</span><span className="hidden lg:inline">Administración</span>
             </NavigationMenuLink>
@@ -179,11 +180,13 @@ export function SiteNav() {
               { h: "Prácticas", items: PRACTICES.map(x => ({ to: x.to, l: x.t })) },
               { h: "Media", items: MEDIA.map(x => ({ to: x.to, l: x.t })) },
               { h: "Firma", items: [{ to: "/nosotros", l: "Nosotros" }, { to: "/contacto", l: "Contactar" }] },
-              { h: "Equipo", items: [{ to: "/admin", l: "Administración" }] },
+              { h: "Equipo", items: [{ to: ADMIN_HREF, l: "Administración", page: true }] },
             ].map(g => (
               <li key={g.h} className="sheet-group grid gap-1 border-t border-white/10 pt-4">
                 <span className="text-xs font-semibold uppercase tracking-[.14em] text-sky">{g.h}</span>
-                {g.items.map(i => <NavLink key={i.to} to={i.to} className="py-1.5 text-xl text-cream no-underline">{i.l}</NavLink>)}
+                {g.items.map((i: { to: string; l: string; page?: boolean }) => i.page
+                  ? <a key={i.to} href={i.to} className="py-1.5 text-xl text-cream no-underline">{i.l}</a>
+                  : <NavLink key={i.to} to={i.to} className="py-1.5 text-xl text-cream no-underline">{i.l}</NavLink>)}
               </li>))}
           </ul>
         </div>

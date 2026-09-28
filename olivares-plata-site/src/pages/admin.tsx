@@ -196,9 +196,15 @@ export function AdminPage() {
                         <details className="text-sm">
                           <summary className="cursor-pointer text-navy">Respuestas ({labels.length})</summary>
                           <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                            {labels.map(l => (
-                              <input key={l} value={e.labels?.[l] ?? l} aria-label={`Respuesta ${l}`}
-                                onChange={x => setEdit(b.id, { labels: { ...e.labels, [l]: x.target.value } })} className={cn(field, "py-2 text-sm")} />))}
+                            {labels.map(l => {
+                              const ex = result.examples?.[b.id]?.[l]
+                              return (
+                                <div key={l} className="grid content-start gap-1">
+                                  <input value={e.labels?.[l] ?? l} aria-label={`Respuesta ${l}`}
+                                    onChange={x => setEdit(b.id, { labels: { ...e.labels, [l]: x.target.value } })} className={cn(field, "py-2 text-sm")} />
+                                  {ex?.length ? <span className="text-xs text-ink-soft">Respuestas: {ex.map(v => `«${v}»`).join(", ")}</span> : null}
+                                </div>)
+                            })}
                           </div>
                         </details>
                       )}
