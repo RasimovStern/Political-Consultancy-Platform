@@ -14,8 +14,8 @@ import { date } from "@/lib/format"
 import { cn } from "@/lib/utils"
 import { readDocx } from "@/lib/docx"
 import { saveFile, saveUrl } from "@/lib/save-file"
-import tplResultados from "@/assets/templates/plantilla-encuesta-resultados.xlsx?url"
-import tplBase from "@/assets/templates/plantilla-encuesta-microdatos.xlsx?url"
+import tplResultados from "@/assets/templates/plantilla-tabla-de-resultados.xlsx?url"
+import tplBase from "@/assets/templates/plantilla-base-de-entrevistas.xlsx?url"
 
 const MAX_MB = 70
 const field = "w-full rounded-xs border border-line-strong bg-surface px-3 py-2.5 text-[15px] font-normal text-ink"

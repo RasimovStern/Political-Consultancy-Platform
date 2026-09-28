@@ -30,7 +30,6 @@ export function HomePage() {
         speeds={[55, 42, 30, 8]}
         title={
           <div className="grid justify-items-center gap-5 px-5 text-center text-cream">
-            <span className="font-mono text-xs uppercase tracking-[.2em] text-sky">política | opinión pública | comunicación</span>
             <h1 className="parallax__title !text-[clamp(3rem,11vw,9.5rem)] !m-0">Olivares Plata</h1>
             <p className="m-0 max-w-[46ch] text-lg text-cream/85">Encuestas estatales, estrategia y comunicación política en todo México.</p>
             <div className="mt-1 flex flex-wrap justify-center gap-3">
@@ -67,7 +66,6 @@ export function HomePage() {
                   <Icon className="size-12 text-navy transition-transform duration-300 ease-out group-hover:-translate-y-1" />
                   <h3 className="m-0 text-xl font-semibold">{name}</h3>
                   <p className="m-0 max-w-[32ch] text-[15px] leading-relaxed text-ink-soft">{lead}</p>
-                  <span className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-navy">Conocer más <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" /></span>
                 </Link>
               </li>))}
           </ul>

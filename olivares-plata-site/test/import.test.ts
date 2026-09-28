@@ -193,7 +193,7 @@ console.log("\n8) Cuestionario Word (.docx) como libro de códigos")
   const prof = b("perfil")
   ok(prof?.kind === "profile" && prof.panels.find(p => p.title === "Sexo")?.rows[0].label === "Masculino", "SEXO labels from the questionnaire (not the INEGI guess)")
   ok(r.match?.matched === r.match?.total && r.issues.some(i => i.where === "Cuestionario"), "match reported")
-  ok(r.reading!.pending.every(p => !/Texto de/.test(p)), "no question left without wording")
+  ok(r.poll!.sections.flatMap(s => s.blocks).every(b => !("pending" in b) || !b.pending), "no question left without wording")
 }
 
 console.log("\n9) Formulario: formato fijo, datos y ediciones")
@@ -213,6 +213,28 @@ console.log("\n9) Formulario: formato fijo, datos y ediciones")
   ok(e2?.question === "¿Aprueba al gobernador?" && e2.kind === "split" && e2.rows[0].label === "Aprueba", "question wording and answer name edited")
   ok(!edited.sections.flatMap(s => s.blocks).some(b => b.id === "p5"), "hidden question is not published")
   ok(blockLabels(r.poll!.sections.flatMap(s => s.blocks).find(b => b.id === "p4")!).includes("P4A"), "battery items are listed for renaming")
+}
+
+console.log("\n9b) Avisos del ponderador")
+{
+  const rows = [["FOLIO", "P1", "P2", "P3", "POND"], ...Array.from({ length: 40 }, (_, i) => [i + 1, (i % 3) + 1, (i % 2) + 1, (i % 4) + 1, i < 4 ? 0 : i < 8 ? 9 : 0.5])]
+  const r = importSurvey([{ sheet: "Datos", data: rows }], { "Estado": "Sonora", "Fecha de publicación": "2026-09-01" }, "x.xlsx")
+  ok(r.issues.some(i => i.where === "Ponderador" && /4 entrevistas tienen POND = 0/.test(i.message)), "interviews with weight 0 are reported in the form")
+  ok(r.issues.some(i => i.where === "Ponderador" && /muestra efectiva/.test(i.message)), "very unequal weights are reported")
+}
+
+console.log("\n10) Plantillas descargables")
+{
+  const tpl = (f: string) => { const b = readFileSync(`src/assets/templates/${f}`); return readWorkbook(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer, f) }
+  const base = tpl("plantilla-base-de-entrevistas.xlsx")
+  ok(looksLikePoll(base), "interview-base template is recognised")
+  const rb = importSurvey(base, { "Estado": "San Luis Potosí", "Fecha de publicación": "2026-09-10" }, "plantilla-base-de-entrevistas.xlsx")
+  const role = (n: string) => rb.reading?.columns.find(c => c.name === n)?.role
+  ok(rb.poll && rb.stats.format === "datos" && rb.stats.respondents === 5, `imports its 5 example interviews (got ${rb.stats.respondents})`)
+  ok(role("P1_COD") === "coded-open" && role("P3A") === "battery" && role("POND") === "weight" && role("E") === "demographic", "follows the fixed rules (P1_COD, P3A–C, POND, E)")
+  ok(!base.some(s => s.data[0]?.some(h => /tel|correo|nombre/i.test(String(h)))), "no personal-data columns in the template")
+  const res = importSurvey(tpl("plantilla-tabla-de-resultados.xlsx"), {}, "plantilla-tabla-de-resultados.xlsx")
+  ok(res.poll && res.stats.format === "resultados" && res.stats.questions === 2, `results template imports (${res.stats.questions} questions)`)
 }
 
 console.log(failed ? `\n${failed} FAILED\n` : "\nAll import tests passed.\n")
