@@ -1,25 +1,11 @@
 import path from "path"
 import tailwindcss from "@tailwindcss/vite"
 import react from "@vitejs/plugin-react"
-import { defineConfig, type Plugin } from "vite"
-
-/** `npm run dev`: serve /api/preview locally with the same code as the hosted function. */
-const previewApi = (): Plugin => ({
-  name: "preview-api",
-  configureServer(server) {
-    server.middlewares.use(async (req, res, next) => {
-      if (req.url?.startsWith("/api/preview")) {
-        const mod = await server.ssrLoadModule("/server/fetch-preview.ts")
-        const q = new URL(req.url, "http://x").searchParams
-        const { status, body } = await mod.fetchPreview(q.get("url") ?? "", { summary: q.get("summary") !== "0" })
-        res.writeHead(status, mod.HEADERS); res.end(JSON.stringify(body)); return
-      }
-      next()
-    })
-  },
-})
+import { defineConfig } from "vite"
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), previewApi()],
+  plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  // Two pages: the public site, and Administración (its own page so the host can password-protect /admin/).
+  build: { rollupOptions: { input: { main: path.resolve(__dirname, "index.html"), admin: path.resolve(__dirname, "admin/index.html") } } },
 })

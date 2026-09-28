@@ -30,9 +30,8 @@ export function HomePage() {
         speeds={[55, 42, 30, 8]}
         title={
           <div className="grid justify-items-center gap-5 px-5 text-center text-cream">
-            <span className="font-mono text-xs uppercase tracking-[.2em] text-sky">política | opinión pública | comunicación</span>
             <h1 className="parallax__title !text-[clamp(3rem,11vw,9.5rem)] !m-0">Olivares Plata</h1>
-            <p className="m-0 max-w-[46ch] text-lg text-cream/85">Encuestas estatales, estrategia y comunicación política desde Toluca para todo México.</p>
+            <p className="m-0 max-w-[46ch] text-lg text-cream/85">Encuestas estatales, estrategia y comunicación política en todo México.</p>
             <div className="mt-1 flex flex-wrap justify-center gap-3">
               <Link to="/encuestas" className="rounded-xs bg-gold px-6 py-3.5 text-[15px] font-semibold text-night no-underline">Ver encuestas</Link>
               <Link to="/contacto" className="rounded-xs border border-white/35 bg-night/30 px-6 py-3.5 text-[15px] font-medium text-cream no-underline backdrop-blur-sm">Contactar</Link>
@@ -67,7 +66,6 @@ export function HomePage() {
                   <Icon className="size-12 text-navy transition-transform duration-300 ease-out group-hover:-translate-y-1" />
                   <h3 className="m-0 text-xl font-semibold">{name}</h3>
                   <p className="m-0 max-w-[32ch] text-[15px] leading-relaxed text-ink-soft">{lead}</p>
-                  <span className="mt-1 inline-flex items-center gap-1.5 text-sm font-medium text-navy">Conocer más <ArrowRight size={15} className="transition-transform group-hover:translate-x-0.5" /></span>
                 </Link>
               </li>))}
           </ul>
@@ -93,7 +91,6 @@ export function HomePage() {
           <Link to="/contacto" className="rounded-xs bg-gold px-6 py-3 text-[15px] font-semibold text-night no-underline">Contactar</Link>
         </Container>
       </section>
-      <p className="m-0 bg-ground py-3 text-center font-mono text-xs text-ink-soft">Página de inicio provisional: se reemplazará con las plantillas del cliente.</p>
     </>
   )
 }

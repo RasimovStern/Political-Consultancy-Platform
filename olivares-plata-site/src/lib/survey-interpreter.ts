@@ -44,11 +44,7 @@ export type Reading = {
   weight?: { column: string; sum: number; min: number; max: number; nEff: number; zero: number }
   fieldwork?: { from: string; to: string }
   hints: Hint[]            // inferred ficha fields: state, method, month, sample size…
-  assumptions: string[]    // things the reader should confirm
-  pending: string[]        // what is still missing before the page can be published
   repairedText: number     // cells whose accents were repaired (UTF-8 read as Latin-1)
-  labelled: boolean        // an «Etiquetas» sheet supplied value labels
-  summary: string
 }
 
 export type Codebook = Map<string, Map<string, string>>                    // column → code → label
@@ -102,7 +98,8 @@ const GEO = /^(municipio|mpio|mun|localidad|loc|estado|entidad|edo|distrito\w*|d
 const AGE = /^(edad|age|anos)$/
 const DEMO = /^(sexo|genero|sex|gender|edad_?r\w*|rango\w*|grupo_?edad|escolaridad|esc|estudios|ocupacion|ocup|ingreso\w*|nse|estado_?civil|edo_?civil|religion|hijos|jefe\w*)$/
 const QUESTION = /^(p|q|preg|pregunta)[_ ]?\d+[a-z]?(?:[_ ]?\d+)?$/
-const CODED = /^(.+?)[_ ]?(cod|codif\w*|c|rec|recod\w*)$/
+const CODED = /^(.+?)_(cod|codif\w*|rec|recod\w*)$/
+const CONTROL = /^(tipo|filtro|estatus|status|resultado|encuestador\w*|supervisor\w*|entrevistador\w*)$/
 
 /** Mexican state abbreviations used in file names (INE / common usage). */
 const STATES: Record<string, string> = {
@@ -173,37 +170,6 @@ export function readQuestionPlan(sheet: SheetIn | undefined): QuestionPlan {
   return plan
 }
 
-/* ---------------- labels from open answers ---------------- */
-
-const STOP = new Set("de del la las los el en y a con por para que no se su sus mas muy hay son es un una lo al mi me como todo esta estan falta mucho mucha muchos poco nada tambien pero ya o".split(" "))
-const cleanPhrase = (s: string) => norm(s).replace(/^(la|el|los|las|lo|que|pues|mmm|este)\s+/, "").replace(/[.,;:!¡¿?]+$/g, "").trim()
-const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-
-/**
- * A code's label from the verbatims coded under it: the most common answer when it is clearly
- * dominant (≥ 25% and ≥ 3 people), else the word most people used (≥ 35%). Otherwise none.
- */
-export function labelFromVerbatims(texts: string[]): string | undefined {
-  if (texts.length < 3) return undefined
-  const phrases = new Map<string, { n: number; shown: string }>()
-  const words = new Map<string, { n: number; shown: string }>()
-  for (const t of texts) {
-    const k = cleanPhrase(t); if (!k) continue
-    const shown = t.trim().replace(/^(la|el|los|las|lo)\s+/i, "").replace(/[.,;:]+$/, "")
-    const p = phrases.get(k) ?? { n: 0, shown }; p.n++; phrases.set(k, p)
-    const seen = new Set<string>()
-    t.split(/[^\p{L}]+/u).forEach(w => {
-      const nw = norm(w); if (nw.length < 4 || STOP.has(nw) || seen.has(nw)) return
-      seen.add(nw); const e = words.get(nw) ?? { n: 0, shown: w.toLowerCase() }; e.n++; words.set(nw, e)
-    })
-  }
-  const [topP] = [...phrases.values()].sort((a, b) => b.n - a.n)
-  if (topP && topP.n >= 3 && topP.n / texts.length >= 0.25 && topP.shown.length <= 40) return capFirst(topP.shown.toLowerCase())
-  const [topW] = [...words.values()].sort((a, b) => b.n - a.n)
-  if (topW && topW.n >= 3 && topW.n / texts.length >= 0.35) return capFirst(topW.shown)
-  return undefined
-}
-
 /* ---------------- detection ---------------- */
 
 /** Codes 88+ next to a small regular range are «No sabe / No contesta» (98, 99, 999…). */
@@ -218,40 +184,19 @@ function markMissing(codes: Code[]) {
   }
 }
 
-/** Find the sheet that holds one row per interview, if any. */
+/** The sheet that holds one row per interview: its header has at least three question columns (P1, P2, P3…). */
 export function findMicrodataSheet(sheets: SheetIn[]): SheetIn | undefined {
-  let best: { s: SheetIn; score: number } | undefined
-  for (const s of sheets) {
-    const head = (s.data[0] ?? []).map(norm)
-    const rows = s.data.slice(1, 400).filter(r => r.some(c => str(c) !== ""))
-    if (head.length < 5 || rows.length < 20) continue
-    let coded = 0, questionNames = 0, hasIdOrWeight = false
-    head.forEach((h, i) => {
-      if (ID.test(h) || WEIGHT.test(h)) hasIdOrWeight = true
-      if (QUESTION.test(h)) questionNames++
-      const vals = rows.map(r => r[i]).filter(v => str(v) !== "")
-      if (!vals.length || !vals.every(isNum)) return
-      const set = new Set(vals.map(v => num(v)))
-      if (set.size >= 2 && set.size <= 25 && [...set].every(n => Number.isInteger(n) && n >= -9 && n <= 999)) coded++
-    })
-    const score = coded + questionNames * 2
-    if (hasIdOrWeight && coded >= 3 && (questionNames >= 3 || coded / head.length >= 0.5) && (!best || score > best.score)) best = { s, score }
-  }
-  return best?.s
+  return sheets.find(s => (s.data[0] ?? []).filter(h => QUESTION.test(norm(h))).length >= 3 && s.data.length > 1)
 }
 
 /* ---------------- main ---------------- */
 
-const fmt = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 2 })
-/** Kish effective sample below 60% of the interviews = weights worth a warning. */
-const nEffWarn = (n: number) => n * 0.6
 
 export function interpret(sheet: SheetIn, opts: { fileName?: string; codebook?: Codebook; plan?: QuestionPlan } = {}): Reading {
   const codebook = opts.codebook ?? new Map(), plan = opts.plan ?? new Map()
   const head = (sheet.data[0] ?? []).map(c => str(c))
   const rows = sheet.data.slice(1).filter(r => r.some(c => str(c) !== ""))
   const N = rows.length
-  const assumptions: string[] = []
   let repaired = 0
 
   // Repair accents once, in place, so every later step (and the charts) sees clean text.
@@ -261,72 +206,57 @@ export function interpret(sheet: SheetIn, opts: { fileName?: string; codebook?: 
   const valuesOf = (i: number) => rows.map(r => r[i]).filter(v => str(v) !== "")
   const lastQuestion = Math.max(-1, ...head.map((h, i) => (QUESTION.test(norm(h)) ? i : -1)))
 
-  for (const c of cols) {
-    const n = norm(c.name), vals = valuesOf(c.index)
-    const allNum = vals.length > 0 && vals.every(isNum)
-    const distinct = new Set(vals.map(codeKey))
-    const p = plan.get(n)
-    if (p) { c.question = p.question; c.section = p.section; c.type = p.type }
-
-    if (!vals.length) { c.role = "ignored"; c.reason = "Columna vacía."; continue }
-    if (PII.test(n) || (allNum && vals.filter(v => Math.abs(num(v)) >= 1e9 && Math.abs(num(v)) < 1e11).length > vals.length * 0.8) || vals.some(v => /\S+@\S+\.\w+/.test(str(v)))) {
-      c.role = "pii"; c.reason = `Datos personales (${vals.length.toLocaleString("es-MX")} valores parecidos a teléfonos, correos o nombres). No se usan ni se incluyen al publicar.`; continue
-    }
-    if (p?.type === "omitir") { c.role = "ignored"; c.reason = "Marcada «omitir» en la hoja Preguntas."; continue }
-    if (WEIGHT.test(n) && allNum && vals.every(v => num(v) >= 0)) { c.role = "weight"; c.reason = "Ponderador: cada entrevista cuenta según su peso."; continue }
-    if (ID.test(n) || (allNum && distinct.size === N && N > 30 && vals.every(v => Number.isInteger(num(v))) && !AGE.test(n))) {
-      c.role = "id"; c.reason = distinct.size === N ? "Identificador: un valor distinto por entrevista." : "Identificador de la entrevista."; continue
-    }
-    if (DATE.test(n) || vals.every(v => v instanceof Date)) {
-      if (vals.every(v => toISO(v))) { c.role = "date"; c.reason = "Fecha de la entrevista: da el periodo de levantamiento."; continue }
-    }
-    if (distinct.size === 1) { c.role = "constant"; c.reason = `Todas las filas valen «${[...distinct][0]}»: no distingue a nadie (p. ej. tipo de entrevista o filtro ya aplicado).`; continue }
-    if (GEO.test(n)) { c.role = "geo"; c.reason = `Geografía: ${distinct.size} ${n.startsWith("mun") ? "municipios" : "lugares"} distintos.`; continue }
-    if (AGE.test(n) && allNum && distinct.size > 15) { c.role = "age"; c.reason = "Edad en años: se agrupa en 18–29, 30–44, 45–59 y 60+ para el perfil de la muestra."; continue }
-
+  // Fixed rules for the interview base (BASE_TEL_<ESTADO>_<MES><AÑO>): every role comes from the column NAME.
+  //   P1, P2…        question            P4A, P4B…   items of question P4 (one grouped chart)
+  //   P1_COD         coded open answer   (P1 then holds the verbatim text and is not charted)
+  //   POND           weight              FOLIO / TELEFONO / TIPO / FILTRO / FECHA: never charted
+  //   SEXO, EDAD, MUNICIPIO, and the letter columns after the last question (E, F…): sample profile
+  //   A «Preguntas» sheet (Columna | Pregunta | Sección | Tipo) can also list columns by name (P1_partido…).
+  // Anything else is outside the format and is left out.
+  const names = new Set(head.map(norm))
+  const codesOf = (c: ColumnReading, vals: Cell[]) => {
     const tally = new Map<string, number>()
     for (const v of vals) { const k = codeKey(v); tally.set(k, (tally.get(k) ?? 0) + 1) }
-    const labels = codebook.get(n)
+    const labels = codebook.get(norm(c.name))
     const codes: Code[] = [...tally.entries()].map(([code, cnt]) => ({ code, n: cnt, label: labels?.get(code) }))
       .sort((a, b) => (isNum(a.code) && isNum(b.code) ? +a.code - +b.code : a.code.localeCompare(b.code, "es")))
+    markMissing(codes); return codes
+  }
 
-    const hasCoded = head.some(h => { const m = norm(h).match(CODED); return !!m && m[1] === n && norm(h) !== n })
-    if (!allNum && (distinct.size > Math.max(15, N * 0.1) || (hasCoded && distinct.size > 3))) { c.role = "open"; c.reason = `Respuesta abierta (texto libre, ${distinct.size} respuestas distintas). Se muestran ejemplos junto a su versión codificada.`; continue }
-    if (DEMO.test(n) || p?.type === "perfil" || (c.index > lastQuestion && lastQuestion >= 0 && /^[a-z]{1,2}\d{0,2}$/.test(n) && !QUESTION.test(n))) {
-      c.role = "demographic"; c.codes = codes; markMissing(codes)
-      c.reason = DEMO.test(n) ? "Variable de clasificación (perfil de la muestra), no un resultado." : "Columna de clasificación al final del cuestionario (después de la última pregunta): va al perfil de la muestra."
+  for (const c of cols) {
+    const n = norm(c.name), vals = valuesOf(c.index)
+    const p = plan.get(n)
+    if (p) { c.question = p.question; c.section = p.section; c.type = p.type }
+    const coded = n.match(CODED)
+    const isCodedOpen = !!coded && QUESTION.test(coded[1]) && names.has(coded[1])
+
+    if (!vals.length) { c.role = "ignored"; c.reason = "Columna vacía."; continue }
+    if (PII.test(n)) { c.role = "pii"; c.reason = "Datos personales: no se usan ni se incluyen al publicar."; continue }
+    if (p?.type === "omitir") { c.role = "ignored"; c.reason = "Marcada «omitir»."; continue }
+    if (WEIGHT.test(n)) {
+      if (vals.every(v => isNum(v) && num(v) >= 0)) { c.role = "weight"; c.reason = "Ponderador." }
+      else { c.role = "ignored"; c.reason = "Ponderador con valores que no son números: no se usó." }
       continue
     }
-    if (distinct.size >= 2 && distinct.size <= 30) {
-      c.role = "question"; c.codes = codes; markMissing(codes)
-      c.reason = `${codes.filter(x => !x.missing).length} respuestas${codes.some(x => x.missing) ? " + No sabe/No contesta" : ""}.`
-      continue
+    if (ID.test(n)) { c.role = "id"; c.reason = "Folio de la entrevista."; continue }
+    if (DATE.test(n)) { c.role = vals.every(v => toISO(v)) ? "date" : "ignored"; c.reason = "Fecha de la entrevista."; continue }
+    if (CONTROL.test(n)) { c.role = "constant"; c.reason = "Columna de control del levantamiento."; continue }
+    if (GEO.test(n)) { c.role = "geo"; c.reason = "Geografía (perfil de la muestra)."; continue }
+    if (AGE.test(n) && vals.every(isNum)) { c.role = "age"; c.reason = "Edad en años (perfil de la muestra)."; continue }
+    if (isCodedOpen) { c.role = "coded-open"; c.pairedWith = head.find(h => norm(h) === coded![1]); c.codes = codesOf(c, vals); c.reason = `Versión codificada de ${c.pairedWith}.`; continue }
+    if (QUESTION.test(n) && names.has(n + "_cod")) { c.role = "open"; c.pairedWith = head.find(h => norm(h) === n + "_cod"); c.reason = "Respuesta abierta (texto): se grafica su versión codificada."; continue }
+    if (QUESTION.test(n) || (p && p.type !== "perfil")) {   // P1, P2… or any column listed in the «Preguntas» sheet
+      const codes = codesOf(c, vals)
+      if (codes.length > 30) { c.role = "ignored"; c.reason = "Respuesta abierta sin versión codificada (_COD): no se grafica."; continue }
+      c.role = "question"; c.codes = codes; c.reason = "Pregunta."; continue
     }
-    c.role = "ignored"; c.reason = allNum ? "Número continuo con muchos valores: no se grafica." : "Texto con demasiados valores distintos."
-  }
-
-  // Open answer ↔ coded version (P1 ↔ P1_COD).
-  for (const c of cols) {
-    const m = norm(c.name).match(CODED); if (!m || c.role !== "question") continue
-    const open = cols.find(o => o.role === "open" && norm(o.name) === m[1])
-    if (open) { c.role = "coded-open"; c.pairedWith = open.name; open.pairedWith = c.name; c.reason = `Versión codificada de la pregunta abierta ${open.name}: categorías ordenadas de mayor a menor.` }
-  }
-
-  // Coded open answers without a codebook: name each code after what people actually said.
-  for (const c of cols) {
-    if (c.role !== "coded-open" || !c.pairedWith || codebook.get(norm(c.name))) continue
-    const oi = cols.find(o => o.name === c.pairedWith)!.index
-    const named: string[] = []
-    for (const k of c.codes!) {
-      if (k.missing) continue
-      const texts = rows.filter(r => codeKey(r[c.index]) === k.code).map(r => str(r[oi])).filter(Boolean)
-      const label = labelFromVerbatims(texts)
-      if (label) { k.label = label; k.inferred = true; named.push(`${k.code} = ${label}`) }
+    if (DEMO.test(n) || p?.type === "perfil" || (c.index > lastQuestion && lastQuestion >= 0 && /^[a-z]{1,2}\d{0,2}$/.test(n))) {
+      c.role = "demographic"; c.codes = codesOf(c, vals); c.reason = "Perfil de la muestra."; continue
     }
-    if (named.length) assumptions.push(`Categorías de ${c.name} deducidas de las respuestas textuales de ${c.pairedWith}: ${named.join(", ")}. Los códigos sin un tema claro quedan como «Opción N».`)
+    c.role = "ignored"; c.reason = "No forma parte del formato de la base (P1, P2…, POND, SEXO, EDAD…)."
   }
 
-  // Batteries: P5A, P5B, P5C… share a stem and a code set → one grouped chart.
+  // Items of one question: P4A, P4B, P4C → one grouped chart (by name: same number, letter suffix).
   const stems = new Map<string, ColumnReading[]>()
   for (const c of cols) {
     if (c.role !== "question") continue
@@ -336,12 +266,9 @@ export function interpret(sheet: SheetIn, opts: { fileName?: string; codebook?: 
   const batteries: Reading["batteries"] = []
   for (const items of stems.values()) {
     if (items.length < 2) continue
-    const sig = (c: ColumnReading) => c.codes!.filter(x => !x.missing).map(x => x.code).join(",")
-    const same = items.filter(c => sig(c) === sig(items[0]) || c.codes!.length <= items[0].codes!.length + 1)
-    if (same.length < 2) continue
     const stemName = items[0].name.replace(/[_ ]?[A-Za-z]$/, "")
-    for (const c of same) { c.role = "battery"; c.battery = stemName; c.reason = `Reactivo de la batería ${stemName} (${same.map(x => x.name).join(", ")}): mismas opciones, se grafican juntos.` }
-    batteries.push({ stem: stemName, items: same.map(x => x.name) })
+    for (const c of items) { c.role = "battery"; c.battery = stemName; c.reason = `Reactivo de ${stemName}.` }
+    batteries.push({ stem: stemName, items: items.map(x => x.name) })
   }
 
   // Weight
@@ -365,49 +292,13 @@ export function interpret(sheet: SheetIn, opts: { fileName?: string; codebook?: 
   const hints = fileNameHints(opts.fileName ?? "")
   hints.push({ field: "Tamaño de muestra", value: String(N), from: "número de filas" })
   if (fieldwork) hints.push({ field: "Fecha de levantamiento", value: fieldworkText(fieldwork.from, fieldwork.to), from: `columna ${dc!.name}` })
-  const geo = cols.find(c => c.role === "geo")
-  if (geo) hints.push({ field: "Cobertura", value: `${new Set(valuesOf(geo.index).map(str)).size} municipios`, from: `columna ${geo.name}` })
-
-  // Assumptions to confirm
+  // Fixed convention of the base: SEXO 1 = Hombre, 2 = Mujer (a questionnaire or the form can rename them).
   const sexo = cols.find(c => /^(sexo|sex|genero|gender)$/.test(norm(c.name)))
   if (sexo?.codes && !codebook.get(norm(sexo.name)) && sexo.codes.map(x => x.code).join() === "1,2") {
     sexo.codes[0].label = "Hombre"; sexo.codes[1].label = "Mujer"
-    assumptions.push(`${sexo.name}: se usó la convención del INEGI (1 = Hombre, 2 = Mujer).`)
   }
-  if (weight?.zero) assumptions.push(`${weight.zero} ${weight.zero === 1 ? "entrevista tiene" : "entrevistas tienen"} ${weight.column} = 0: no cuentan en ningún porcentaje. ¿Es intencional (fuera de cuota) o un error del ponderador?`)
-  if (weight && weight.nEff < nEffWarn(N)) assumptions.push(`El ponderador es muy desigual (de ${fmt(weight.min)} a ${fmt(weight.max)}): la muestra efectiva es de unas ${Math.round(weight.nEff)} entrevistas de ${N}, y el margen de error real es mayor que el de una muestra simple.`)
-  const missingCols = cols.filter(c => c.codes?.some(x => x.missing && !x.label))
-  if (missingCols.length) assumptions.push(`Los códigos ${[...new Set(missingCols.flatMap(c => c.codes!.filter(x => x.missing).map(x => x.code)))].join(", ")} se leyeron como «No sabe / No contesta» (${missingCols.map(c => c.name).join(", ")}).`)
-  const tail = cols.filter(c => c.role === "demographic" && !DEMO.test(norm(c.name)))
-  if (tail.length) assumptions.push(`${tail.map(c => c.name).join(", ")} están después de la última pregunta; se tomaron como datos de clasificación (escolaridad, ocupación, ingreso…), no como resultados.`)
-  const fromName = hints.filter(h => h.from.startsWith("nombre"))
-  if (fromName.length) assumptions.push(`Del nombre del archivo: ${fromName.map(h => `${h.field.toLowerCase()} ${h.field === "Mes" ? `${MONTHS[+h.value.slice(5) - 1]} ${h.value.slice(0, 4)}` : h.value}`).join(", ")}.`)
-  for (const c of cols) if (c.role === "constant") assumptions.push(`${c.name} tiene el mismo valor en todas las filas; se ignora.`)
-
-  // Still missing before publishing
-  const charted = cols.filter(c => ["question", "battery", "coded-open"].includes(c.role))
-  const noText = charted.filter(c => !c.question)
-  const noLabels = charted.filter(c => c.codes?.some(x => !x.missing && !x.label))
-  const pending: string[] = []
-  if (noText.length) pending.push(`Texto de ${noText.length} ${noText.length === 1 ? "pregunta" : "preguntas"} (${noText.slice(0, 6).map(c => c.name).join(", ")}${noText.length > 6 ? "…" : ""}).`)
-  if (noLabels.length) pending.push(`Etiquetas de respuesta de ${noLabels.length} ${noLabels.length === 1 ? "columna" : "columnas"}: hoy se ven códigos (1, 2, 3…).`)
-  if (!hints.some(h => h.field === "Estado")) pending.push("Estado de la encuesta.")
-  pending.push("Titular (la frase principal) y margen de error.")
-
-  // One-sentence summary
-  const state = hints.find(h => h.field === "Estado")?.value
-  const method = hints.find(h => h.field === "Método")?.value
-  const parts = [
-    `${N.toLocaleString("es-MX")} entrevistas${method ? ` ${method.toLowerCase().startsWith("vivienda") ? "en vivienda" : method.toLowerCase().replace("telefónica", "telefónicas")}` : ""}`,
-    geo ? `en ${new Set(valuesOf(geo.index).map(str)).size} municipios${state ? ` de ${state}` : ""}` : state ? `en ${state}` : "",
-    fieldwork ? `levantadas ${fieldwork.from === fieldwork.to ? "el" : "del"} ${fieldworkText(fieldwork.from, fieldwork.to)}` : "",
-    weight ? `ponderadas con ${weight.column}` : "sin ponderador",
-  ].filter(Boolean)
-  const q = charted.length - cols.filter(c => c.role === "battery").length + batteries.length
-  const summary = `${parts.join(", ")}. ${q} preguntas para graficar${batteries.length ? ` (${batteries.length} ${batteries.length === 1 ? "batería" : "baterías"} de reactivos)` : ""}; ${cols.filter(c => ["demographic", "age"].includes(c.role)).length} variables de perfil.`
 
   return {
-    sheet: sheet.sheet, respondents: N, columns: cols, batteries, weight, fieldwork, hints, assumptions, pending,
-    repairedText: repaired, labelled: codebook.size > 0, summary: summary.charAt(0).toUpperCase() + summary.slice(1),
+    sheet: sheet.sheet, respondents: N, columns: cols, batteries, weight, fieldwork, hints, repairedText: repaired,
   }
 }

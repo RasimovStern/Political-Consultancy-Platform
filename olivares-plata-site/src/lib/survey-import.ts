@@ -18,7 +18,22 @@ import { fileNameHints, findMicrodataSheet, interpret, readCodebook, readQuestio
 export type Cell = string | number | boolean | Date | null | undefined
 export type SheetIn = { sheet: string; data: Cell[][] }
 export type Issue = { level: "error" | "warning"; where: string; message: string }
-export type ImportResult = { poll: Poll | null; issues: Issue[]; stats: { questions: number; sections: number; format: "resultados" | "datos" | null; respondents?: number }; reading?: Reading; match?: QuestionnaireMatch }
+export type ImportResult = {
+  poll: Poll | null; issues: Issue[]
+  stats: { questions: number; sections: number; format: "resultados" | "datos" | null; respondents?: number }
+  reading?: Reading; match?: QuestionnaireMatch
+  /** Values of the admin form fields as read from the file (Ficha sheet, file name, rows): the form starts from these. */
+  fields: Record<string, string>
+  /** Coded open answers: for each answer (by its label), a few real verbatims, so staff can name the codes in the form. */
+  examples?: Record<string, Record<string, string[]>>
+}
+
+/** The fields of the admin form, in order. */
+export const FORM_FIELDS = [
+  "Estado", "Fecha de publicación", "Tema", "Título", "Titular", "Fuente",
+  "Fecha de levantamiento", "Población objetivo", "Tamaño de muestra", "Margen de error",
+  "Nivel de confianza", "Método", "Patrocinador", "Registro ante autoridad electoral", "Informe PDF",
+] as const
 
 /* ---------------- helpers ---------------- */
 
@@ -195,7 +210,8 @@ function weighted(rows: Cell[][], col: number, wIdx: number, codes: Code[], labe
   })
 }
 
-function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: Issue[], questionnaire?: Questionnaire): { blocks: { section: string; block: Block }[]; respondents: number; reading: Reading; match?: QuestionnaireMatch } {
+function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: Issue[], questionnaire?: Questionnaire): { blocks: { section: string; block: Block }[]; respondents: number; reading: Reading; match?: QuestionnaireMatch; examples: Record<string, Record<string, string[]>> } {
+  const examples: Record<string, Record<string, string[]>> = {}
   const sheetBook = readCodebook(findSheet(sheets, "Etiquetas", "Codebook", "Catálogo", "Catalogo", "Códigos", "Codigos", "Libro de códigos"))
   const sheetPlan = readQuestionPlan(findSheet(sheets, "Preguntas"))
   // A questionnaire (.docx) supplies wording, labels and sections; sheets typed by staff win over it.
@@ -212,6 +228,9 @@ function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: 
   const cols = reading.columns
   const wIdx = cols.find(c => c.role === "weight")?.index ?? -1
   if (wIdx < 0) issues.push({ level: "warning", where: "Datos", message: "Sin ponderador: los porcentajes se calculan sin ponderar." })
+  const w = reading.weight
+  if (w?.zero) issues.push({ level: "warning", where: "Ponderador", message: `${w.zero} ${w.zero === 1 ? "entrevista tiene" : "entrevistas tienen"} ${w.column} = 0 y no cuentan en ningún porcentaje. Confirme que es intencional.` })
+  if (w && w.nEff < reading.respondents * 0.6) issues.push({ level: "warning", where: "Ponderador", message: `Los pesos van de ${w.min.toLocaleString("es-MX", { maximumFractionDigits: 2 })} a ${w.max.toLocaleString("es-MX", { maximumFractionDigits: 2 })}: la muestra efectiva es de unas ${Math.round(w.nEff)} de ${reading.respondents} entrevistas, así que el margen de error real es mayor.` })
   const pii = cols.filter(c => c.role === "pii")
   if (pii.length) issues.push({ level: "warning", where: "Datos personales", message: `${pii.map(c => c.name).join(", ")} ${pii.length === 1 ? "contiene" : "contienen"} datos personales. No se usan ni se incluyen en el JSON; bórrelos del archivo antes de compartirlo (LFPDPPP).` })
   if (reading.repairedText) issues.push({ level: "warning", where: "Datos", message: `Se corrigieron acentos en ${reading.repairedText} celdas («estÃ©» → «esté»): el archivo se guardó con otra codificación.` })
@@ -312,6 +331,14 @@ function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: 
         if (pick) quotes.push(pick[0].charAt(0).toUpperCase() + pick[0].slice(1))
         if (quotes.length === 4) break
       }
+      // For the form: the most frequent verbatims behind each code, shown next to its name field (not used to name it).
+      examples[id] = {}
+      for (const cat of ordered.filter(x => !x.missing)) {
+        const code = t.find(x => x.label === cat.label)!.key
+        const freq = new Map<string, number>()
+        for (const r of rows) { if (keyOf(r[c.index]) !== code) continue; const v = text(r[oi]); if (v) freq.set(v, (freq.get(v) ?? 0) + 1) }
+        examples[id][cat.label] = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([v]) => v)
+      }
     }
     out.push({ section, block: { kind: "dist", id, question: titleOf(c), order: byValue ? "value" : "code",
       rows: ordered.map(x => ({ label: x.label, value: x.value, missing: x.missing })), quotes, pending } })
@@ -345,7 +372,7 @@ function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: 
     }
   }
   if (panels.length) out.push({ section: "Perfil de la muestra", block: { kind: "profile", id: "perfil", question: `Perfil de la muestra${wIdx >= 0 ? " (ponderado)" : ""}`, panels } })
-  return { blocks: out, respondents: rows.length, reading, match }
+  return { blocks: out, respondents: rows.length, reading, match, examples }
 }
 
 /** «SAN LUIS POTOSI» → «San Luis Potosi» (accents are not guessed). */
@@ -421,7 +448,7 @@ function buildBlock(q: RawQ, issues: Issue[]): Block | null {
       return { kind, id, question: q.question, rows: rows.map(r => ({ ...r, tone: tone(r) })),
         flag: bad ? `Las respuestas suman ${Math.round(s * 10) / 10}%. No se dibuja la gráfica hasta confirmar las cifras.` : undefined }
     }
-    default: return null   // "line"/"values" come from general data tables, not poll templates
+    default: return null
   }
 }
 
@@ -446,17 +473,17 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
 
   let qs: RawQ[] = []; let format: ImportResult["stats"]["format"] = null; let respondents: number | undefined
   let direct: { section: string; block: Block }[] = []; let reading: Reading | undefined; let match: QuestionnaireMatch | undefined
+  let examples: ImportResult["examples"]
   if (res) { qs = readResultados(res, issues); format = "resultados" }
   else if (datos) {
     const d = readDatos(datos, sheets, fileName, issues, questionnaire)
-    direct = d.blocks; respondents = d.respondents; reading = d.reading; format = "datos"; match = d.match
+    direct = d.blocks; respondents = d.respondents; reading = d.reading; format = "datos"; match = d.match; examples = d.examples
     if (match) {
       const warn = match.rows.filter(r => r.status !== "ok")
       issues.push({ level: "warning", where: "Cuestionario", message: `«${questionnaire!.fileName || questionnaire!.title}»: ${match.matched} de ${match.total} preguntas emparejadas con la base${warn.length ? `; ${warn.length} con avisos: ${warn.map(r => r.columns.join("/") || r.unit).join(", ")}` : ""}.` })
     }
     // Fill ficha fields the file itself answers (row count, fieldwork dates, file-name hints); never overwrite typed ones.
-    const inferred: string[] = []
-    const put = (k: string, v: string | undefined, from: string) => { if (v && get(ficha, k) == null) { ficha.set(norm(k), v); inferred.push(`${k}: ${v} — ${from}`) } }
+    const put = (k: string, v: string | undefined, _from: string) => { if (v && get(ficha, k) == null) ficha.set(norm(k), v) }
     const hint = (f: string) => reading!.hints.find(h => h.field === f)
     const qHints = questionnaire ? fileNameHints(questionnaire.title) : []
     const qh = (f: string) => qHints.find(h => h.field === f)?.value
@@ -467,7 +494,6 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
     put("Fecha de levantamiento", hint("Fecha de levantamiento")?.value, hint("Fecha de levantamiento")?.from ?? "")
     const month = hint("Mes")?.value
     put("Fecha de publicación", reading.fieldwork?.to ?? (month ? `${month}-01` : undefined), reading.fieldwork ? "último día de levantamiento; cámbiela por la fecha real de publicación" : hint("Mes")?.from ?? "")
-    if (inferred.length) issues.push({ level: "warning", where: "Ficha deducida", message: `${inferred.join(" · ")}. Confírmelo antes de publicar.` })
   }
   else issues.push({ level: "error", where: "Archivo", message: "Falta la hoja «Resultados» (resultados agregados) o «Datos» (una fila por entrevista)." })
 
@@ -499,8 +525,6 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
     }
     return { label, value: text(v) }
   })
-  const missing = fichaOut.filter(f => !f.value).map(f => f.label)
-  if (missing.length) issues.push({ level: "warning", where: "Ficha", message: `Campos vacíos (se mostrarán «Por confirmar»): ${missing.join(", ")}.` })
   if (format === "datos" && respondents && typeof n === "number" && Math.abs(n - respondents) > 0) {
     issues.push({ level: "warning", where: "Ficha", message: `«Tamaño de muestra» dice ${n} pero la hoja Datos tiene ${respondents} filas.` })
   }
@@ -522,5 +546,8 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
     pdfUrl: text(get(ficha, "Informe PDF", "PDF") ?? "") || undefined,
     sections, preview,
   }
-  return { poll, issues, stats: { questions: blocks.filter(x => x.b!.kind !== "profile").length, sections: sections.length, format, respondents }, reading, match }
+  const fields: Record<string, string> = Object.fromEntries(FORM_FIELDS.map(k => [k, text(get(ficha, k) ?? "")]))
+  fields["Fecha de publicación"] = published ?? fields["Fecha de publicación"]
+  fields["Tema"] = topic
+  return { poll, issues, stats: { questions: blocks.filter(x => x.b!.kind !== "profile").length, sections: sections.length, format, respondents }, reading, match, fields, examples }
 }

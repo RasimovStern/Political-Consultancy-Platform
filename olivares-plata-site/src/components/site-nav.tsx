@@ -5,6 +5,7 @@ import { ArrowRight, Lock, Menu, Newspaper, PlayCircle, X } from "lucide-react"
 import { IconEncuestas, IconEstrategia, IconMensaje } from "@/components/practice-icons"
 import { cn } from "@/lib/utils"
 import { LogoMark } from "@/components/logo"
+import { ADMIN_HREF } from "@/lib/admin-href"
 import { useProximityGlow } from "@/hooks/use-proximity-glow"
 import { POLLS } from "@/content/polls"
 import {
@@ -56,7 +57,7 @@ export function SiteNav() {
   const [menu, setMenu] = useState<unknown>(null)
   const [navKey, setNavKey] = useState(key)
   if (navKey !== key) { setNavKey(key); setMenu(null); setOpen(false) }
-  const latest = POLLS.slice(0, 4)
+  const latest = POLLS.filter(p => !p.sample).slice(0, 4)   // announced polls have no page to open yet
   const logoRef = useProximityGlow<HTMLAnchorElement>(180)
 
   useEffect(() => {
@@ -110,7 +111,7 @@ export function SiteNav() {
                       <li key={p.slug}>
                         <NavigationMenuLink render={<Link to={`/encuestas/${p.slug}`} />} className="flex-row justify-between gap-3 px-3 py-2 text-ink no-underline">
                           <span className="font-medium">{p.state}</span>
-                          <span className="text-[13px] text-muted-foreground">{p.title.split(" | ")[1]}{p.sample ? " · pronto" : ""}</span>
+                          <span className="text-[13px] text-muted-foreground">{p.title.split(" | ")[1]}</span>
                         </NavigationMenuLink>
                       </li>))}
                   </ul>
@@ -148,7 +149,7 @@ export function SiteNav() {
           </NavigationMenuItem>
           <NavigationMenuItem style={{ "--i": 4 } as React.CSSProperties}>
             {/* Staff entry: upload an Excel poll and get the charts (/admin) */}
-            <NavigationMenuLink render={<Link to="/admin" />} aria-label="Administración: subir encuesta"
+            <NavigationMenuLink render={<a href={ADMIN_HREF} />} aria-label="Administración: subir encuesta"
               className={cn(navigationMenuTriggerStyle(), onDark, "flex-row items-center gap-1.5 no-underline", is("/admin") && activeBar)}>
               <Lock className="size-3.5 !text-sky" /><span className="lg:hidden">Admin</span><span className="hidden lg:inline">Administración</span>
             </NavigationMenuLink>
@@ -179,11 +180,13 @@ export function SiteNav() {
               { h: "Prácticas", items: PRACTICES.map(x => ({ to: x.to, l: x.t })) },
               { h: "Media", items: MEDIA.map(x => ({ to: x.to, l: x.t })) },
               { h: "Firma", items: [{ to: "/nosotros", l: "Nosotros" }, { to: "/contacto", l: "Contactar" }] },
-              { h: "Equipo", items: [{ to: "/admin", l: "Administración · subir encuesta (Excel)" }, { to: "/admin#medios", l: "Administración · agregar nota de prensa" }] },
+              { h: "Equipo", items: [{ to: ADMIN_HREF, l: "Administración", page: true }] },
             ].map(g => (
               <li key={g.h} className="sheet-group grid gap-1 border-t border-white/10 pt-4">
                 <span className="text-xs font-semibold uppercase tracking-[.14em] text-sky">{g.h}</span>
-                {g.items.map(i => <NavLink key={i.to} to={i.to} className="py-1.5 text-xl text-cream no-underline">{i.l}</NavLink>)}
+                {g.items.map((i: { to: string; l: string; page?: boolean }) => i.page
+                  ? <a key={i.to} href={i.to} className="py-1.5 text-xl text-cream no-underline">{i.l}</a>
+                  : <NavLink key={i.to} to={i.to} className="py-1.5 text-xl text-cream no-underline">{i.l}</NavLink>)}
               </li>))}
           </ul>
         </div>

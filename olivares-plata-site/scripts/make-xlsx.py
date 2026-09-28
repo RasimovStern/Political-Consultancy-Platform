@@ -1,6 +1,7 @@
-"""Builds the two Excel templates (public/) and the test fixtures (test/fixtures/).
-Run from the project root: python3 scripts/make-xlsx.py
+"""Builds the two Excel templates (src/assets/templates/) and, with --fixtures, the test fixtures (test/fixtures/).
+Run from the project root: python3 scripts/make-xlsx.py [--fixtures]
 """
+import sys
 import random
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
@@ -78,9 +79,9 @@ def instrucciones(wb, kind):
     lines = [
         ("Plantilla de encuesta · Olivares Plata", True), ("", False),
         ("Celdas amarillas = datos que usted llena. No cambie los nombres de las hojas ni de las columnas.", False), ("", False),
-        ("1. Hoja «Ficha»: datos generales y ficha técnica. Estado y Fecha de publicación son obligatorios.", False),
     ]
     if kind == "resultados":
+        lines += [("1. Hoja «Ficha» (opcional): datos generales y ficha técnica. También se pueden escribir en el formulario de /admin.", False)]
         lines += [
             ("2. Hoja «Resultados»: una fila por opción de respuesta.", False),
             ("   · Escriba la Pregunta solo en la primera fila de cada pregunta; las filas siguientes se agrupan con ella.", False),
@@ -96,7 +97,7 @@ def instrucciones(wb, kind):
             ("3. Hoja «Preguntas» (opcional): qué columnas graficar, con su texto, sección y tipo.", False),
             ("   El sitio calcula los porcentajes ponderados automáticamente.", False),
         ]
-    lines += [("", False), ("Suba el archivo en /admin. Nada se publica automáticamente: primero verá la vista previa y los avisos.", False)]
+    lines += [("", False), ("Suba el archivo en /admin y complete el formulario «Datos de la encuesta». Nada se publica automáticamente: primero verá la vista previa.", False)]
     for i, (t, b) in enumerate(lines, 1):
         ws.cell(row=i, column=1, value=t).font = FB if b else F
     ws.column_dimensions["A"].width = 110
@@ -150,24 +151,55 @@ def save(wb, path):
     print("wrote", path)
 
 
-# 1) Template: aggregated results (two example questions)
+# 1) Template: tabla de resultados (two example questions)
 wb = Workbook(); instrucciones(wb, "resultados"); ficha(wb); resultados(wb, SONORA[:8] + SONORA[-2:])
-save(wb, "src/assets/templates/plantilla-encuesta-resultados.xlsx")
+save(wb, "src/assets/templates/plantilla-tabla-de-resultados.xlsx")
 
-# 2) Template: microdata
-wb = Workbook(); instrucciones(wb, "datos"); ficha(wb, {"Título": "", "Titular": ""})
-ws = wb.create_sheet("Datos"); header(ws, 1, ["Folio", "Ponderador", "Sexo", "P1_partido", "P2_aprobacion"])
-for i, r in enumerate([[1, 1.02, "Mujer", "Morena", "Aprueba"], [2, 0.97, "Hombre", "PAN", "Desaprueba"], [3, 1.10, "Mujer", "No sabe", "No sabe"]], 2):
+# 2) Template: base de entrevistas, the team's recurring format (BASE_TEL_<ESTADO>_<MES><AÑO>.xlsx)
+wb = Workbook()
+ws = wb.active; ws.title = "Instrucciones"
+BASE_LINES = [
+    ("Plantilla · Base de entrevistas · Olivares Plata", True), ("", False),
+    ("Una fila por entrevista; las respuestas van como códigos numéricos. El sitio calcula los porcentajes ponderados.", False),
+    ("Nombre del archivo: BASE_<MÉTODO>_<ESTADO>_<MES><AÑO>.xlsx, por ejemplo BASE_TEL_SLP_SEP2026.xlsx (el sitio lee método, estado y mes).", False), ("", False),
+    ("Columnas (el sitio las reconoce por su nombre):", True),
+    ("   FOLIO: número de entrevista (no se grafica).", False),
+    ("   FECHA: fecha de la entrevista (da el periodo de levantamiento).", False),
+    ("   MUNICIPIO, SEXO (1 = Hombre, 2 = Mujer), EDAD: perfil de la muestra.", False),
+    ("   P1, P2, P3…: una columna por pregunta, con el código de la respuesta.", False),
+    ("   P3A, P3B, P3C: reactivos de una misma pregunta (se grafican juntos).", False),
+    ("   P1_COD: versión codificada de una pregunta abierta (P1 lleva el texto de la respuesta).", False),
+    ("   E, F…: columnas de clasificación después de la última pregunta (perfil de la muestra).", False),
+    ("   POND: ponderador.", False),
+    ("   98 y 99 = No sabe / No contesta.", False),
+    ("   No incluya teléfonos, nombres ni correos: no se usan y no deben compartirse.", False), ("", False),
+    ("El texto de cada pregunta y el nombre de cada respuesta se escriben en el formulario de /admin, o se toman del cuestionario de Word (.docx) si lo sube junto con la base.", False),
+    ("Suba el archivo en /admin y complete el formulario «Datos de la encuesta». Nada se publica automáticamente: primero verá la vista previa.", False),
+]
+for i, (t, bold) in enumerate(BASE_LINES, 1):
+    ws.cell(row=i, column=1, value=t).font = FB if bold else F
+ws.column_dimensions["A"].width = 120
+from datetime import date
+ws = wb.create_sheet("Datos")
+BASE_COLS = ["FOLIO", "FECHA", "MUNICIPIO", "SEXO", "EDAD", "P1", "P1_COD", "P2", "P3A", "P3B", "P3C", "P4", "E", "F", "POND"]
+header(ws, 1, BASE_COLS)
+BASE_ROWS = [
+    [1, date(2026, 9, 2), "SAN LUIS POTOSI", 2, 34, "La inseguridad", 1, 1, 1, 2, 2, 3, 3, 2, 1.04],
+    [2, date(2026, 9, 2), "SOLEDAD", 1, 51, "Falta de empleo", 2, 2, 2, 2, 3, 1, 4, 3, 0.96],
+    [3, date(2026, 9, 3), "CIUDAD VALLES", 2, 27, "Los baches", 3, 1, 1, 1, 2, 2, 2, 1, 1.10],
+    [4, date(2026, 9, 3), "MATEHUALA", 1, 63, "No sé", 99, 3, 2, 3, 3, 99, 5, 4, 0.92],
+    [5, date(2026, 9, 4), "RIOVERDE", 2, 45, "Inseguridad", 1, 2, 1, 2, 1, 1, 3, 2, 1.01],
+]
+for i, r in enumerate(BASE_ROWS, 2):
     for j, v in enumerate(r, 1):
-        ws.cell(row=i, column=j, value=v).fill = INPUT
-style(ws, [8, 12, 10, 16, 16])
-ws = wb.create_sheet("Preguntas"); header(ws, 1, ["Columna", "Pregunta", "Sección", "Tipo"])
-for i, r in enumerate([["P1_partido", "Si hoy hubiera elecciones, ¿por cuál partido votaría?", "Preferencia electoral", "partidos"],
-                       ["P2_aprobacion", "¿Aprueba o desaprueba al gobernador?", "Gobierno", "dividido"]], 2):
-    for j, v in enumerate(r, 1):
-        ws.cell(row=i, column=j, value=v).fill = INPUT
-style(ws, [16, 52, 22, 12])
-save(wb, "src/assets/templates/plantilla-encuesta-microdatos.xlsx")
+        c = ws.cell(row=i, column=j, value=v); c.fill = INPUT
+        if isinstance(v, date): c.number_format = "dd/mm/yyyy"
+style(ws, [8, 12, 18, 7, 7, 22, 9, 6, 6, 6, 6, 6, 5, 5, 8])
+ws.freeze_panes = "A2"
+save(wb, "src/assets/templates/plantilla-base-de-entrevistas.xlsx")
+
+if "--fixtures" not in sys.argv:
+    sys.exit(0)
 
 # 3) Fixture: full Sonora poll in the aggregated format (misprint kept on purpose)
 wb = Workbook(); instrucciones(wb, "resultados"); ficha(wb); resultados(wb, SONORA)

@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { Link, useLocation, useSearchParams } from "react-router-dom"
-import { ArrowRight, Clock, MapPin, Search, Upload } from "lucide-react"
+import { ArrowRight, Clock, MapPin, Search } from "lucide-react"
 import { Hero } from "@/components/hero"
 import { Container } from "@/components/layout"
 import { allPolls } from "@/content/polls"
@@ -31,7 +31,7 @@ export function PollCard({ p }: { p: Poll }) {
         </span>
       </div>
       <h3 className="m-0 text-xl font-semibold leading-snug">{p.title.split(" | ")[0]}{p.title.includes(" | ") && <> <span className="whitespace-nowrap text-ink-soft">| {p.title.split(" | ")[1]}</span></>}</h3>
-      <p className={cn("m-0 text-[15px]", p.sample ? "text-ink-soft" : "text-ink")}>{p.headline}</p>
+      {!pending && <p className="m-0 text-[15px] text-ink">{p.headline}</p>}
       {p.preview.length > 0 && (
         <ul className="m-0 grid list-none gap-2 p-0">
           {p.preview.map(r => (
@@ -80,7 +80,7 @@ function PollsView() {
 
   return (
     <>
-      <Hero eyebrow="Encuestas publicadas" title="Encuestas" />
+      <Hero eyebrow="Estudios por estado" title="Encuestas" />
       <Container className="grid gap-10 py-14 lg:grid-cols-[260px_1fr]">
         <aside aria-label="Filtros" className="grid content-start gap-6 lg:sticky lg:top-24 lg:self-start">
           <label className="flex items-center gap-2 rounded-xs border border-line-strong bg-surface px-3.5">
@@ -111,12 +111,7 @@ function PollsView() {
         </aside>
 
         <section aria-live="polite" aria-label="Resultados" className="grid content-start gap-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="m-0 text-sm text-ink-soft">{list.length} {list.length === 1 ? "encuesta" : "encuestas"}</p>
-            <Link to="/admin" className="inline-flex items-center gap-1.5 text-sm font-medium text-navy">
-              <Upload size={14} /> Subir encuesta desde Excel (equipo)
-            </Link>
-          </div>
+          <p className="m-0 text-sm text-ink-soft">{list.length} {list.length === 1 ? "encuesta" : "encuestas"}</p>
           <div className="grid gap-5 md:grid-cols-2">
             {list.length ? list.map(p => <PollCard key={p.slug} p={p} />) : (
               <p className="col-span-full rounded-2xl border border-dashed border-line-strong p-10 text-center text-ink-soft">

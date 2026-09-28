@@ -29,9 +29,6 @@ export type Block =
   | { kind: "stack"; id: string; question: string; legend: { label: string; missing?: boolean }[]; rows: { label: string; values: number[] }[]; pending?: boolean }
   // Sample profile: small panels (sex, age groups, schooling, municipalities…)
   | { kind: "profile"; id: string; question: string; panels: { title: string; rows: (Row & { missing?: boolean })[]; note?: string }[] }
-  // General data (e.g. World Bank / INEGI tables imported in /admin)
-  | { kind: "line"; id: string; question: string; unit?: string; format?: "pct"; x: string[]; series: { label: string; values: (number | null)[]; color?: string }[]; source?: string }
-  | { kind: "values"; id: string; question: string; unit?: string; format?: "pct"; rows: { label: string; value: number; highlight?: boolean; color?: string; note?: string }[]; source?: string }
 
 export type Section = { title: string; lede?: string; blocks: Block[] }
 

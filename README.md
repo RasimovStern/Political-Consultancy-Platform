@@ -1,12 +1,12 @@
 # Website_Practice: Olivares Plata
 
-Rebuild of the website for **Olivares Plata y Consultores**, a political consultancy in Toluca, Estado de México (*política | opinión pública | comunicación*). The site publishes their state polls, presents their practices and links the press that cites them. Staff can also turn raw Excel/CSV/Word survey files into publishable charts without a developer.
+Rebuild of the website for **Olivares Plata y Consultores**, a political consultancy in Mexico (*política | opinión pública | comunicación*). The site publishes their state polls, presents their practices and links the press that cites them. Staff can also turn their survey files (Excel/CSV, plus the Word questionnaire) into publishable charts through a form, without a developer.
 
 The project lives in [`olivares-plata-site/`](olivares-plata-site/). The site is in Spanish (Mexico).
 
 - **Stack:** Vite 8, React 19, TypeScript, Tailwind CSS v4 and React Router 7, with the shadcn/ui folder structure (`src/components/ui`).
-- **Libraries:** framer-motion, GSAP, recharts, dotted-map and SheetJS (`@e965/xlsx`).
-- **Keys:** no AI services or API keys are needed at any point. The data interpreter and press summaries run entirely in the browser or on a small function.
+- **Libraries:** framer-motion, GSAP, recharts, SheetJS (`@e965/xlsx`) and the two fonts, bundled with Fontsource.
+- **No outside services:** the site makes no API calls (no AI, Wikipedia, link lookups, maps or Google Fonts) and needs no keys. Everything runs in the browser.
 
 ---
 
@@ -18,11 +18,9 @@ npm install
 npm run dev            # http://localhost:5173
 npm run build          # production build → dist/
 npm run build:preview  # one self-contained HTML file → dist-preview/olivares-plata.html
-npm test               # importer, Wikipedia and press test suites
+npm test               # importer tests
 npm run lint           # oxlint
 ```
-
----
 
 ## What has been built
 
@@ -40,7 +38,6 @@ npm run lint           # oxlint
 - **Custom icons:** eight practice icons drawn for the firm (`src/components/practice-icons.tsx`). Each uses the logo's gold half-disc, and the lines draw in when the page scrolls to them. The same icons are used in the nav menu.
 - **Grouping:** the practices are grouped under the three practices in the nav, each with its own anchor (`/practicas#encuestas`, `#estrategia`, `#comunicacion`). The menu jumps to them, including from the same page.
 - **Featured section** (`src/components/ui/combined-featured-section.tsx`, adapted from a shadcn template):
-  - dotted map of Mexico with the states polled;
   - the Sonora poll's findings in an animated list that can be paused;
   - Sonora careos as grouped bars in party colours;
   - two link cards.
@@ -72,21 +69,21 @@ olivares-plata-site/
     components/       nav, hero, charts, explorers, stats panels, intro, practice icons
     components/ui/    shadcn-style primitives (card, navigation menu, featured section, parallax)
     content/          polls (Sonora July 2026 transcribed from La Crónica), press, parties, types
-    lib/              survey interpreter, importers, questionnaire parser, statistics, docx reader
+    lib/              fixed-format readers, importer, questionnaire parser, form edits, docx reader
     hooks/            use-proximity-glow
-  scripts/            single-file preview build, fixture generators, Mexico dot-map precompute
-  test/               importer, Wikipedia and press tests with fixtures
+  scripts/            single-file preview build, fixture generators
+  test/               importer tests with fixtures
 ```
 
 ## Tests
 
-`npm test` runs the importer, Wikipedia and press suites in that order. Every check passes except one importer section. That section needs `test/fixtures/municipal_unharm.xlsx`, a large municipal-elections file (GERDA, 98,330 rows) that is not in the repository, and reports one failure until it is added. Because the suites are chained, that failure stops `npm test` before the other two. Until the file is added, run them separately with `npm run test:wiki` and `npm run test:press`.
+`npm test` runs the importer tests: both formats, the fixed column rules, the Word questionnaire, the form fields and the question edits. All pass.
 
 ## Pending from the client
 
 - Team photos, names and roles (Nosotros)
-- Final practice descriptions (currently provisional and labelled as such)
-- Phone and email; where contact-form messages should go
+- Final practice descriptions (the current ones restate the firm's own service lines)
+- Where contact-form messages should go
 - Privacy notice (aviso de privacidad)
 - Ficha técnica details and PDFs for the polls; results for the announced polls
 - The client's home-page templates (Inicio is provisional)
