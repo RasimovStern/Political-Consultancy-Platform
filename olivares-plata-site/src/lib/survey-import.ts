@@ -225,6 +225,9 @@ function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: 
   const cols = reading.columns
   const wIdx = cols.find(c => c.role === "weight")?.index ?? -1
   if (wIdx < 0) issues.push({ level: "warning", where: "Datos", message: "Sin ponderador: los porcentajes se calculan sin ponderar." })
+  const w = reading.weight
+  if (w?.zero) issues.push({ level: "warning", where: "Ponderador", message: `${w.zero} ${w.zero === 1 ? "entrevista tiene" : "entrevistas tienen"} ${w.column} = 0 y no cuentan en ningún porcentaje. Confirme que es intencional.` })
+  if (w && w.nEff < reading.respondents * 0.6) issues.push({ level: "warning", where: "Ponderador", message: `Los pesos van de ${w.min.toLocaleString("es-MX", { maximumFractionDigits: 2 })} a ${w.max.toLocaleString("es-MX", { maximumFractionDigits: 2 })}: la muestra efectiva es de unas ${Math.round(w.nEff)} de ${reading.respondents} entrevistas, así que el margen de error real es mayor.` })
   const pii = cols.filter(c => c.role === "pii")
   if (pii.length) issues.push({ level: "warning", where: "Datos personales", message: `${pii.map(c => c.name).join(", ")} ${pii.length === 1 ? "contiene" : "contienen"} datos personales. No se usan ni se incluyen en el JSON; bórrelos del archivo antes de compartirlo (LFPDPPP).` })
   if (reading.repairedText) issues.push({ level: "warning", where: "Datos", message: `Se corrigieron acentos en ${reading.repairedText} celdas («estÃ©» → «esté»): el archivo se guardó con otra codificación.` })

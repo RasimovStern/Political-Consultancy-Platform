@@ -44,11 +44,7 @@ export type Reading = {
   weight?: { column: string; sum: number; min: number; max: number; nEff: number; zero: number }
   fieldwork?: { from: string; to: string }
   hints: Hint[]            // inferred ficha fields: state, method, month, sample size…
-  assumptions: string[]    // things the reader should confirm
-  pending: string[]        // what is still missing before the page can be published
   repairedText: number     // cells whose accents were repaired (UTF-8 read as Latin-1)
-  labelled: boolean        // an «Etiquetas» sheet supplied value labels
-  summary: string
 }
 
 export type Codebook = Map<string, Map<string, string>>                    // column → code → label
@@ -195,16 +191,12 @@ export function findMicrodataSheet(sheets: SheetIn[]): SheetIn | undefined {
 
 /* ---------------- main ---------------- */
 
-const fmt = (n: number) => n.toLocaleString("es-MX", { maximumFractionDigits: 2 })
-/** Kish effective sample below 60% of the interviews = weights worth a warning. */
-const nEffWarn = (n: number) => n * 0.6
 
 export function interpret(sheet: SheetIn, opts: { fileName?: string; codebook?: Codebook; plan?: QuestionPlan } = {}): Reading {
   const codebook = opts.codebook ?? new Map(), plan = opts.plan ?? new Map()
   const head = (sheet.data[0] ?? []).map(c => str(c))
   const rows = sheet.data.slice(1).filter(r => r.some(c => str(c) !== ""))
   const N = rows.length
-  const assumptions: string[] = []
   let repaired = 0
 
   // Repair accents once, in place, so every later step (and the charts) sees clean text.
@@ -300,49 +292,13 @@ export function interpret(sheet: SheetIn, opts: { fileName?: string; codebook?: 
   const hints = fileNameHints(opts.fileName ?? "")
   hints.push({ field: "Tamaño de muestra", value: String(N), from: "número de filas" })
   if (fieldwork) hints.push({ field: "Fecha de levantamiento", value: fieldworkText(fieldwork.from, fieldwork.to), from: `columna ${dc!.name}` })
-  const geo = cols.find(c => c.role === "geo")
-  if (geo) hints.push({ field: "Cobertura", value: `${new Set(valuesOf(geo.index).map(str)).size} municipios`, from: `columna ${geo.name}` })
-
-  // Assumptions to confirm
+  // Fixed convention of the base: SEXO 1 = Hombre, 2 = Mujer (a questionnaire or the form can rename them).
   const sexo = cols.find(c => /^(sexo|sex|genero|gender)$/.test(norm(c.name)))
   if (sexo?.codes && !codebook.get(norm(sexo.name)) && sexo.codes.map(x => x.code).join() === "1,2") {
     sexo.codes[0].label = "Hombre"; sexo.codes[1].label = "Mujer"
-    assumptions.push(`${sexo.name}: se leyó 1 = Hombre, 2 = Mujer.`)
   }
-  if (weight?.zero) assumptions.push(`${weight.zero} ${weight.zero === 1 ? "entrevista tiene" : "entrevistas tienen"} ${weight.column} = 0: no cuentan en ningún porcentaje. ¿Es intencional (fuera de cuota) o un error del ponderador?`)
-  if (weight && weight.nEff < nEffWarn(N)) assumptions.push(`El ponderador es muy desigual (de ${fmt(weight.min)} a ${fmt(weight.max)}): la muestra efectiva es de unas ${Math.round(weight.nEff)} entrevistas de ${N}, y el margen de error real es mayor que el de una muestra simple.`)
-  const missingCols = cols.filter(c => c.codes?.some(x => x.missing && !x.label))
-  if (missingCols.length) assumptions.push(`Los códigos ${[...new Set(missingCols.flatMap(c => c.codes!.filter(x => x.missing).map(x => x.code)))].join(", ")} se leyeron como «No sabe / No contesta» (${missingCols.map(c => c.name).join(", ")}).`)
-  const tail = cols.filter(c => c.role === "demographic" && !DEMO.test(norm(c.name)))
-  if (tail.length) assumptions.push(`${tail.map(c => c.name).join(", ")} están después de la última pregunta; se tomaron como datos de clasificación (escolaridad, ocupación, ingreso…), no como resultados.`)
-  const fromName = hints.filter(h => h.from.startsWith("nombre"))
-  if (fromName.length) assumptions.push(`Del nombre del archivo: ${fromName.map(h => `${h.field.toLowerCase()} ${h.field === "Mes" ? `${MONTHS[+h.value.slice(5) - 1]} ${h.value.slice(0, 4)}` : h.value}`).join(", ")}.`)
-  for (const c of cols) if (c.role === "constant") assumptions.push(`${c.name} tiene el mismo valor en todas las filas; se ignora.`)
-
-  // Still missing before publishing
-  const charted = cols.filter(c => ["question", "battery", "coded-open"].includes(c.role))
-  const noText = charted.filter(c => !c.question)
-  const noLabels = charted.filter(c => c.codes?.some(x => !x.missing && !x.label))
-  const pending: string[] = []
-  if (noText.length) pending.push(`Texto de ${noText.length} ${noText.length === 1 ? "pregunta" : "preguntas"} (${noText.slice(0, 6).map(c => c.name).join(", ")}${noText.length > 6 ? "…" : ""}).`)
-  if (noLabels.length) pending.push(`Etiquetas de respuesta de ${noLabels.length} ${noLabels.length === 1 ? "columna" : "columnas"}: hoy se ven códigos (1, 2, 3…).`)
-  if (!hints.some(h => h.field === "Estado")) pending.push("Estado de la encuesta.")
-  pending.push("Titular (la frase principal) y margen de error.")
-
-  // One-sentence summary
-  const state = hints.find(h => h.field === "Estado")?.value
-  const method = hints.find(h => h.field === "Método")?.value
-  const parts = [
-    `${N.toLocaleString("es-MX")} entrevistas${method ? ` ${method.toLowerCase().startsWith("vivienda") ? "en vivienda" : method.toLowerCase().replace("telefónica", "telefónicas")}` : ""}`,
-    geo ? `en ${new Set(valuesOf(geo.index).map(str)).size} municipios${state ? ` de ${state}` : ""}` : state ? `en ${state}` : "",
-    fieldwork ? `levantadas ${fieldwork.from === fieldwork.to ? "el" : "del"} ${fieldworkText(fieldwork.from, fieldwork.to)}` : "",
-    weight ? `ponderadas con ${weight.column}` : "sin ponderador",
-  ].filter(Boolean)
-  const q = charted.length - cols.filter(c => c.role === "battery").length + batteries.length
-  const summary = `${parts.join(", ")}. ${q} preguntas para graficar${batteries.length ? ` (${batteries.length} ${batteries.length === 1 ? "batería" : "baterías"} de reactivos)` : ""}; ${cols.filter(c => ["demographic", "age"].includes(c.role)).length} variables de perfil.`
 
   return {
-    sheet: sheet.sheet, respondents: N, columns: cols, batteries, weight, fieldwork, hints, assumptions, pending,
-    repairedText: repaired, labelled: codebook.size > 0, summary: summary.charAt(0).toUpperCase() + summary.slice(1),
+    sheet: sheet.sheet, respondents: N, columns: cols, batteries, weight, fieldwork, hints, repairedText: repaired,
   }
 }

@@ -56,7 +56,7 @@ export function SiteNav() {
   const [menu, setMenu] = useState<unknown>(null)
   const [navKey, setNavKey] = useState(key)
   if (navKey !== key) { setNavKey(key); setMenu(null); setOpen(false) }
-  const latest = POLLS.slice(0, 4)
+  const latest = POLLS.filter(p => !p.sample).slice(0, 4)   // announced polls have no page to open yet
   const logoRef = useProximityGlow<HTMLAnchorElement>(180)
 
   useEffect(() => {
@@ -110,7 +110,7 @@ export function SiteNav() {
                       <li key={p.slug}>
                         <NavigationMenuLink render={<Link to={`/encuestas/${p.slug}`} />} className="flex-row justify-between gap-3 px-3 py-2 text-ink no-underline">
                           <span className="font-medium">{p.state}</span>
-                          <span className="text-[13px] text-muted-foreground">{p.title.split(" | ")[1]}{p.sample ? " · pronto" : ""}</span>
+                          <span className="text-[13px] text-muted-foreground">{p.title.split(" | ")[1]}</span>
                         </NavigationMenuLink>
                       </li>))}
                   </ul>

@@ -80,7 +80,7 @@ function PollsView() {
 
   return (
     <>
-      <Hero eyebrow="Encuestas publicadas" title="Encuestas" />
+      <Hero eyebrow="Estudios por estado" title="Encuestas" />
       <Container className="grid gap-10 py-14 lg:grid-cols-[260px_1fr]">
         <aside aria-label="Filtros" className="grid content-start gap-6 lg:sticky lg:top-24 lg:self-start">
           <label className="flex items-center gap-2 rounded-xs border border-line-strong bg-surface px-3.5">
