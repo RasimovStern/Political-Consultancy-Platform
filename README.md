@@ -22,7 +22,22 @@ npm test               # importer tests
 npm run lint           # oxlint
 ```
 
-`dist/` is a static site that can be hosted anywhere (Netlify, Vercel, Cloudflare Pages, any static host); there are no server functions. `npm run build:preview` produces a single HTML file with hash routing, useful for sharing a preview without hosting.
+`dist/` has two pages: the public site (`index.html`) and Administración (`admin/index.html`). `npm run build:preview` produces a single HTML file with hash routing, useful for sharing a private preview without hosting.
+
+## Deploy (Netlify)
+
+The repository is ready for Netlify: `netlify.toml` (repo root) sets the build, the fallback for direct links, and the `/admin/` page.
+
+1. In Netlify: **Add new site → Import an existing project → GitHub → `RasimovStern/Website_Practice`**, branch `main`. The build settings come from `netlify.toml` (base `olivares-plata-site`, command `npm run build`, publish `dist`).
+2. **Site configuration → Environment variables:** add `ADMIN_PASSWORD` (required) and optionally `ADMIN_USER` (default `equipo`).
+3. Deploy, then open `https://<your-site>.netlify.app/admin/`. The browser asks for the user and password.
+
+How the password works:
+- **Its own page.** Administración is a separate page (`admin/index.html`) and every link to it loads it from the server, so the password can't be skipped from inside the site. The public pages don't contain the Admin code.
+- **The check.** `olivares-plata-site/netlify/edge-functions/admin-auth.ts` checks the password. It's the site's only server-side code, and it calls no outside service.
+- **Missing password.** If `ADMIN_PASSWORD` is not set, `/admin/` stays closed (error 503).
+- **Nothing to leak.** The Admin page's script file is not secret: it holds no data, and drafts live only in each person's browser.
+
 
 ---
 
@@ -37,7 +52,7 @@ npm run lint           # oxlint
 | `/medios/articulos`, `/medios/entrevistas` | Medios | Press that cites the firm; items are added from `/admin` |
 | `/nosotros` | Nosotros | Firm description; team placeholders pending from the client |
 | `/contacto` | Contacto | Contact form (no address, phone, email or map, by the client's decision) |
-| `/admin` | Administración | Upload a poll in one of the two fixed formats and complete its form; add press notes by hand |
+| `/admin/` | Administración | Password-protected page: upload a poll in one of the two fixed formats and complete its form; add press notes by hand |
 
 ---
 

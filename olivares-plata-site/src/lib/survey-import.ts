@@ -24,6 +24,8 @@ export type ImportResult = {
   reading?: Reading; match?: QuestionnaireMatch
   /** Values of the admin form fields as read from the file (Ficha sheet, file name, rows): the form starts from these. */
   fields: Record<string, string>
+  /** Coded open answers: for each answer (by its label), a few real verbatims, so staff can name the codes in the form. */
+  examples?: Record<string, Record<string, string[]>>
 }
 
 /** The fields of the admin form, in order. */
@@ -208,7 +210,8 @@ function weighted(rows: Cell[][], col: number, wIdx: number, codes: Code[], labe
   })
 }
 
-function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: Issue[], questionnaire?: Questionnaire): { blocks: { section: string; block: Block }[]; respondents: number; reading: Reading; match?: QuestionnaireMatch } {
+function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: Issue[], questionnaire?: Questionnaire): { blocks: { section: string; block: Block }[]; respondents: number; reading: Reading; match?: QuestionnaireMatch; examples: Record<string, Record<string, string[]>> } {
+  const examples: Record<string, Record<string, string[]>> = {}
   const sheetBook = readCodebook(findSheet(sheets, "Etiquetas", "Codebook", "Catálogo", "Catalogo", "Códigos", "Codigos", "Libro de códigos"))
   const sheetPlan = readQuestionPlan(findSheet(sheets, "Preguntas"))
   // A questionnaire (.docx) supplies wording, labels and sections; sheets typed by staff win over it.
@@ -328,6 +331,14 @@ function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: 
         if (pick) quotes.push(pick[0].charAt(0).toUpperCase() + pick[0].slice(1))
         if (quotes.length === 4) break
       }
+      // For the form: the most frequent verbatims behind each code, shown next to its name field (not used to name it).
+      examples[id] = {}
+      for (const cat of ordered.filter(x => !x.missing)) {
+        const code = t.find(x => x.label === cat.label)!.key
+        const freq = new Map<string, number>()
+        for (const r of rows) { if (keyOf(r[c.index]) !== code) continue; const v = text(r[oi]); if (v) freq.set(v, (freq.get(v) ?? 0) + 1) }
+        examples[id][cat.label] = [...freq.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([v]) => v)
+      }
     }
     out.push({ section, block: { kind: "dist", id, question: titleOf(c), order: byValue ? "value" : "code",
       rows: ordered.map(x => ({ label: x.label, value: x.value, missing: x.missing })), quotes, pending } })
@@ -361,7 +372,7 @@ function readDatos(sheet: SheetIn, sheets: SheetIn[], fileName: string, issues: 
     }
   }
   if (panels.length) out.push({ section: "Perfil de la muestra", block: { kind: "profile", id: "perfil", question: `Perfil de la muestra${wIdx >= 0 ? " (ponderado)" : ""}`, panels } })
-  return { blocks: out, respondents: rows.length, reading, match }
+  return { blocks: out, respondents: rows.length, reading, match, examples }
 }
 
 /** «SAN LUIS POTOSI» → «San Luis Potosi» (accents are not guessed). */
@@ -462,10 +473,11 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
 
   let qs: RawQ[] = []; let format: ImportResult["stats"]["format"] = null; let respondents: number | undefined
   let direct: { section: string; block: Block }[] = []; let reading: Reading | undefined; let match: QuestionnaireMatch | undefined
+  let examples: ImportResult["examples"]
   if (res) { qs = readResultados(res, issues); format = "resultados" }
   else if (datos) {
     const d = readDatos(datos, sheets, fileName, issues, questionnaire)
-    direct = d.blocks; respondents = d.respondents; reading = d.reading; format = "datos"; match = d.match
+    direct = d.blocks; respondents = d.respondents; reading = d.reading; format = "datos"; match = d.match; examples = d.examples
     if (match) {
       const warn = match.rows.filter(r => r.status !== "ok")
       issues.push({ level: "warning", where: "Cuestionario", message: `«${questionnaire!.fileName || questionnaire!.title}»: ${match.matched} de ${match.total} preguntas emparejadas con la base${warn.length ? `; ${warn.length} con avisos: ${warn.map(r => r.columns.join("/") || r.unit).join(", ")}` : ""}.` })
@@ -537,5 +549,5 @@ export function importSurvey(sheets: SheetIn[], overrides: Record<string, string
   const fields: Record<string, string> = Object.fromEntries(FORM_FIELDS.map(k => [k, text(get(ficha, k) ?? "")]))
   fields["Fecha de publicación"] = published ?? fields["Fecha de publicación"]
   fields["Tema"] = topic
-  return { poll, issues, stats: { questions: blocks.filter(x => x.b!.kind !== "profile").length, sections: sections.length, format, respondents }, reading, match, fields }
+  return { poll, issues, stats: { questions: blocks.filter(x => x.b!.kind !== "profile").length, sections: sections.length, format, respondents }, reading, match, fields, examples }
 }

@@ -193,7 +193,7 @@
         <li><b class="t">Complete «Datos de la encuesta»</b>
           <p>The form starts with what the file says: state, month and method from the name (<code>BASE_TEL_SLP_SEP2026</code> → San Luis Potosí, September 2026, telefónica), sample size from the rows, fieldwork dates from <code>FECHA</code>, the Ficha sheet if there is one. Fill in the rest: headline, margin of error, confidence level, population, sponsor, PDF link. <b>Estado</b> and <b>Fecha de publicación</b> are required.</p></li>
         <li><b class="t">Review «Preguntas»</b>
-          <p>Every chart is listed. Untick a question to leave it out, rewrite its wording, and open «Respuestas» to name the answers (codes without a label read «Opción 1, 2, 3» until you name them, or until the questionnaire does). Under the list, warnings flag what to check in the file, such as interviews with <code>POND = 0</code> or very unequal weights.</p></li>
+          <p>Every chart is listed. Untick a question to leave it out, rewrite its wording, and open «Respuestas» to name the answers (codes without a label read «Opción 1, 2, 3» until you name them, or until the questionnaire does). For an open question coded after fieldwork (like <code>P1_COD</code>), a few real answers appear under each code so you can see what it groups, for example code 1 → «Inseguridad», «La inseguridad», «Delincuencia». Under the list, warnings flag what to check in the file, such as interviews with <code>POND = 0</code> or very unequal weights.</p></li>
         <li><b class="t">Check the preview</b>
           <p>Below the gold line, «Vista previa» is exactly the public page, and it updates as you type.</p></li>
         <li><b class="t">Publish</b>
@@ -278,9 +278,9 @@ npm run build        # → dist/  (the files to host)
 npm run build:preview  # → dist-preview/olivares-plata.html (the claude.ai preview)</pre>
       <h3>Deploy</h3>
       <ul class="plain">
-        <li>Host <code>dist/</code> on any static host (Netlify, Vercel, Cloudflare Pages…). There are no server functions.</li>
-        <li>Add an SPA fallback so direct links work: on Netlify a <code>_redirects</code> file with <code>/*  /index.html  200</code>, on Vercel a rewrite to <code>/index.html</code>. It isn't in the repo yet.</li>
-        <li><b>Protect <code>/admin</code></b> with the host's password or access control before launch.</li>
+        <li>The repository is set up for <b>Netlify</b>: <code>netlify.toml</code> sets the build, the fallback for direct links and the Admin page. Import the repository in Netlify (branch <code>main</code>); nothing else to configure for the build.</li>
+        <li><b>Password for Administración:</b> in Netlify → Site configuration → Environment variables, add <code>ADMIN_PASSWORD</code> (and optionally <code>ADMIN_USER</code>, default <code>equipo</code>). The browser then asks for them at <code>/admin/</code>. Without <code>ADMIN_PASSWORD</code>, Administración stays closed.</li>
+        <li>Administración is its own page (<code>admin/index.html</code>), so the password can't be skipped from inside the site. The check is <code>netlify/edge-functions/admin-auth.ts</code>, the site's only server-side code; it calls no outside service.</li>
       </ul>
       <h3>Publish a poll from its JSON</h3>
 <pre>src/content/san-luis-potosi-septiembre-2026.ts   ← export const SLP_2026_09: Poll = { …JSON… }
@@ -303,8 +303,7 @@ src/content/polls.ts                              ← add SLP_2026_09 to POLLS</
     <section id="checklist">
       <h2>Before launch</h2>
       <ul class="check">
-        <li>Password on <code>/admin</code></li>
-        <li>SPA fallback on the host</li>
+        <li>Import the repository in Netlify and set <code>ADMIN_PASSWORD</code></li>
         <li>Where contact-form messages should go</li>
         <li>Privacy notice text (Aviso de privacidad, required under the LFPDPPP)</li>
         <li>Real team on Nosotros; práctica texts and images</li>

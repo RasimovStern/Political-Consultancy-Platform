@@ -121,6 +121,7 @@ console.log("\n5) Base de entrevistas · formato BASE_TEL, sin etiquetas ni Fich
   ok(p1?.kind === "dist" && p1.rows.every(x => x.missing || /^Opción \d+$/.test(x.label)), "codes without labels stay «Opción N» (named in the form or by the questionnaire, never guessed)")
   ok(p1?.kind === "dist" && p1.rows[p1.rows.length - 1].missing && p1.rows[p1.rows.length - 1].label === "No sabe / No contesta", "99 → No sabe / No contesta, last")
   ok(p1?.kind === "dist" && (p1.quotes?.length ?? 0) >= 2 && !p1.quotes!.some(q => q.includes("Ã")), "verbatim examples, with repaired accents")
+  ok(Object.values(r.examples?.["p1-cod"] ?? {}).every(v => v.length > 0) && Object.keys(r.examples?.["p1-cod"] ?? {}).length >= 3, "form gets real answers next to each code of the open question (to name them by hand)")
   const p2 = byId(r, "p2")
   ok(p2?.kind === "split" && p2.rows.map(x => x.tone).join() === "a,b,c", "3 answers → split with three different colours (no gold twice)")
   ok(p2?.kind === "split" && p2.rows.map(x => x.label).join() === "Opción 1,Opción 2,Opción 3" && p2.pending, "questionnaire order, marked «texto pendiente»")

@@ -2,6 +2,7 @@ import { useEffect } from "react"
 import { Link, Outlet, useLocation } from "react-router-dom"
 import { SiteNav } from "@/components/site-nav"
 import { LogoMark } from "@/components/logo"
+import { ADMIN_HREF } from "@/lib/admin-href"
 import { Intro } from "@/components/intro"
 
 
@@ -37,7 +38,7 @@ export function Layout() {
         <div className="border-t border-white/10">
           <div className="mx-auto flex max-w-[1180px] flex-wrap justify-between gap-2 px-5 py-5 text-xs">
             <span>© 2026 Olivares Plata Consultores, S.A. de C.V.</span>
-            <span className="flex gap-4"><Link to="/admin" className="text-cream/70 no-underline hover:text-white">Administración</Link></span>
+            <span className="flex gap-4"><a href={ADMIN_HREF} className="text-cream/70 no-underline hover:text-white">Administración</a></span>
           </div>
         </div>
       </footer>

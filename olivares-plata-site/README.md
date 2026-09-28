@@ -11,6 +11,8 @@ npm test               # test suites
 npm run lint           # oxlint
 ```
 
+Deploy: see the repository README (Netlify; `ADMIN_PASSWORD` protects `/admin/`).
+
 Further reading:
 
 - **Context:** `PRODUCT.md` (product) and `SHAPE.md` (site structure and visual world).
