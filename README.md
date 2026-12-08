@@ -1,4 +1,4 @@
-# Website_Practice: Olivares Plata
+# Political Consultancy Platform: Olivares Plata
 
 Rebuild of the website for **Olivares Plata y Consultores**, a political consultancy in Mexico (*política | opinión pública | comunicación*). The site publishes their state polls, presents their practices and links the press that cites them. Staff can also turn their survey files (Excel/CSV, plus the Word questionnaire) into publishable charts through a form, without a developer.
 
@@ -7,6 +7,14 @@ The project lives in [`olivares-plata-site/`](olivares-plata-site/). The site is
 - **Stack:** Vite 8, React 19, TypeScript, Tailwind CSS v4 and React Router 7, with the shadcn/ui folder structure (`src/components/ui`).
 - **Libraries:** framer-motion, GSAP, recharts, SheetJS (`@e965/xlsx`) and the two fonts, bundled with Fontsource.
 - **No outside services:** the site makes no API calls (no AI, Wikipedia, link lookups, maps or Google Fonts) and needs no keys. Everything runs in the browser.
+
+![Walkthrough: animated logo intro, home page, poll archive and a poll's charts](docs/screenshots/demo.gif)
+
+| Inicio | Encuestas |
+|---|---|
+| ![Home page hero over a dotted map of Mexico](docs/screenshots/home.png) | ![Poll archive with search and filters by topic, state and year](docs/screenshots/encuestas.png) |
+| **Poll detail** | **Prácticas** |
+| ![Party preference bar chart with the ficha técnica alongside](docs/screenshots/chart.png) | ![The three practices with custom icons](docs/screenshots/practicas.png) |
 
 ---
 
