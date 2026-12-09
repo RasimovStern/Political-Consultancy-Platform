@@ -30,6 +30,10 @@ npm test               # importer tests
 npm run lint           # oxlint
 ```
 
+`npm run build:preview` produces a single HTML file with hash routing.
+
+---
+
 ## What has been built
 
 ### 1. Design system and site frame
